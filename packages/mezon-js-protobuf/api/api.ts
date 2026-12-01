@@ -4565,10 +4565,14 @@ export interface ReviewVoiceJoinResponse {
   approved: boolean;
 }
 
-/** A user's avatar decoration. frame: -1 hidden, 0 automatic (derived from the user id), n = frame n of the client catalog. */
+/**
+ * A user's avatar decoration. frame: -1 hidden, 0 automatic (derived from the user id), n = frame n of the client catalog.
+ * pro_plan: the user currently has Pro; clients draw the frame and the Pro badge only when it is set.
+ */
 export interface UserDecoration {
   user_id: string;
   frame: number;
+  pro_plan: boolean;
 }
 
 /** Read avatar decorations: up to 500 user_ids (clan_id 0), or the members of one clan (clan_id set, user_ids empty; the caller must be a member). */
@@ -4577,7 +4581,7 @@ export interface ListUserDecorationsRequest {
   clan_id: string;
 }
 
-/** user_ids mode: one entry per existing user (frame 0 when none is stored). clan_id mode: only members whose frame is not 0; a member left out has frame 0. */
+/** user_ids mode: one entry per existing user (frame 0 when none is stored). clan_id mode: only members whose frame is not 0 or who have Pro; a member left out has frame 0 and no Pro. */
 export interface UserDecorationList {
   decorations: UserDecoration[];
 }
@@ -49137,7 +49141,7 @@ export const ReviewVoiceJoinResponse = {
 };
 
 function createBaseUserDecoration(): UserDecoration {
-  return { user_id: "0", frame: 0 };
+  return { user_id: "0", frame: 0, pro_plan: false };
 }
 
 export const UserDecoration = {
@@ -49147,6 +49151,9 @@ export const UserDecoration = {
     }
     if (message.frame !== 0) {
       writer.uint32(16).int32(message.frame);
+    }
+    if (message.pro_plan !== false) {
+      writer.uint32(24).bool(message.pro_plan);
     }
     return writer;
   },
@@ -49172,6 +49179,13 @@ export const UserDecoration = {
 
           message.frame = reader.int32();
           continue;
+        case 3:
+          if (tag !== 24) {
+            break;
+          }
+
+          message.pro_plan = reader.bool();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -49185,6 +49199,7 @@ export const UserDecoration = {
     return {
       user_id: isSet(object.user_id) ? globalThis.String(object.user_id) : "0",
       frame: isSet(object.frame) ? globalThis.Number(object.frame) : 0,
+      pro_plan: isSet(object.pro_plan) ? globalThis.Boolean(object.pro_plan) : false,
     };
   },
 
@@ -49196,6 +49211,9 @@ export const UserDecoration = {
     if (message.frame !== 0) {
       obj.frame = Math.round(message.frame);
     }
+    if (message.pro_plan !== false) {
+      obj.pro_plan = message.pro_plan;
+    }
     return obj;
   },
 
@@ -49206,6 +49224,7 @@ export const UserDecoration = {
     const message = createBaseUserDecoration();
     message.user_id = object.user_id ?? "0";
     message.frame = object.frame ?? 0;
+    message.pro_plan = object.pro_plan ?? false;
     return message;
   },
 };

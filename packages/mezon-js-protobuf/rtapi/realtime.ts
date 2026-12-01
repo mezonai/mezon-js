@@ -1972,6 +1972,8 @@ export interface VoiceJoinReviewedEvent {
 export interface UserDecorationUpdatedEvent {
   user_id: string;
   frame: number;
+  /** The user's current Pro state; also sent when Pro is unlocked or expires. */
+  pro_plan: boolean;
 }
 
 function createBaseEnvelope(): Envelope {
@@ -19024,7 +19026,7 @@ export const VoiceJoinReviewedEvent = {
 };
 
 function createBaseUserDecorationUpdatedEvent(): UserDecorationUpdatedEvent {
-  return { user_id: "0", frame: 0 };
+  return { user_id: "0", frame: 0, pro_plan: false };
 }
 
 export const UserDecorationUpdatedEvent = {
@@ -19034,6 +19036,9 @@ export const UserDecorationUpdatedEvent = {
     }
     if (message.frame !== 0) {
       writer.uint32(16).int32(message.frame);
+    }
+    if (message.pro_plan !== false) {
+      writer.uint32(24).bool(message.pro_plan);
     }
     return writer;
   },
@@ -19059,6 +19064,13 @@ export const UserDecorationUpdatedEvent = {
 
           message.frame = reader.int32();
           continue;
+        case 3:
+          if (tag !== 24) {
+            break;
+          }
+
+          message.pro_plan = reader.bool();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -19072,6 +19084,7 @@ export const UserDecorationUpdatedEvent = {
     return {
       user_id: isSet(object.user_id) ? globalThis.String(object.user_id) : "0",
       frame: isSet(object.frame) ? globalThis.Number(object.frame) : 0,
+      pro_plan: isSet(object.pro_plan) ? globalThis.Boolean(object.pro_plan) : false,
     };
   },
 
@@ -19083,6 +19096,9 @@ export const UserDecorationUpdatedEvent = {
     if (message.frame !== 0) {
       obj.frame = Math.round(message.frame);
     }
+    if (message.pro_plan !== false) {
+      obj.pro_plan = message.pro_plan;
+    }
     return obj;
   },
 
@@ -19093,6 +19109,7 @@ export const UserDecorationUpdatedEvent = {
     const message = createBaseUserDecorationUpdatedEvent();
     message.user_id = object.user_id ?? "0";
     message.frame = object.frame ?? 0;
+    message.pro_plan = object.pro_plan ?? false;
     return message;
   },
 };
