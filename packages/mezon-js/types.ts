@@ -4226,7 +4226,7 @@ export interface ApiUserDecorationList {
 export interface UserDecorationUpdatedEvent {
   user_id: string;
   frame: number;
-  pro_plan?: boolean;
+  pro_plan: boolean;
 }
 
 /** A user's session used to authenticate messages. */
