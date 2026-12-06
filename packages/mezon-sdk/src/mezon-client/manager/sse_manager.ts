@@ -180,8 +180,23 @@ export class EventSourceManager extends EventEmitter {
     };
   }
 
+  private formatErrorMessage(error: Error | Event): string {
+    const errObj = error as { status?: unknown; message?: unknown } | undefined;
+    const status =
+      typeof errObj?.status === "number" && Number.isFinite(errObj.status)
+        ? `status=${errObj.status}`
+        : "";
+    const message =
+      typeof errObj?.message === "string" && errObj.message.trim()
+        ? errObj.message.trim()
+        : "";
+    const combined = [status, message].filter(Boolean).join(" ");
+    const raw = combined || "SSE connection error";
+    return raw.replace(/([?&]token=)[^&\s]+/gi, "$1[REDACTED]");
+  }
+
   private handleError(error: Error | Event): void {
-    const errorMessage = error instanceof Error ? error.message : "SSE connection error";
+    const errorMessage = this.formatErrorMessage(error);
 
     this.emit(SSEEvents.Error, {
       message: errorMessage,
@@ -207,7 +222,14 @@ export class EventSourceManager extends EventEmitter {
   }
 
   private scheduleReconnect(): void {
-    this.clearReconnectTimeout();
+    if (this.reconnectTimeout) {
+      return;
+    }
+
+    if (this.eventSource) {
+      this.eventSource.close();
+      this.eventSource = null;
+    }
 
     const delay = this.calculateReconnectDelay();
     this.reconnectAttempts++;
@@ -219,11 +241,7 @@ export class EventSourceManager extends EventEmitter {
     });
 
     this.reconnectTimeout = setTimeout(() => {
-      if (this.eventSource) {
-        this.eventSource.close();
-        this.eventSource = null;
-      }
-
+      this.reconnectTimeout = null;
       const url = this.buildUrl(this.currentPath, this.currentQueryParams);
       this.createEventSource(url);
     }, delay);
