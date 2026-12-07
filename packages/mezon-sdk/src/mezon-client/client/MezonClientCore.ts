@@ -75,6 +75,7 @@ export class MezonClientCore extends EventEmitter {
   private loginInFlight?: Promise<string>;
   private reAuthPromise?: Promise<Session> | null;
   private lastHealthyEndpointAskAt = 0;
+  private _agentSseConnected = false;
 
   protected apiClient!: MezonApi;
   protected _mmnClient!: MmnClient;
@@ -177,14 +178,19 @@ export class MezonClientCore extends EventEmitter {
       });
     }
     if (this.agentEventUrl) {
+      this._agentManager?.close();
       this._agentManager = new EventSourceManager({
         url: this.agentEventUrl,
         appId: this.clientId,
         token: this.token,
         autoReconnect: true,
         reconnectDelay: 3000,
+        maxReconnectAttempts: 0,
       });
       this._setupSSEListeners();
+      if (this._agentSseConnected) {
+        this.connectMezonAgentSSE();
+      }
     }
   }
 
@@ -229,14 +235,7 @@ export class MezonClientCore extends EventEmitter {
       try {
         const tempApiClient = new MezonApi(this.token, this.loginBasePath!, this.timeout);
         const tempSessionManager = new SessionManager(tempApiClient);
-        let sessionApi = null;
-        try {
-          sessionApi = await tempSessionManager.authenticate(this.clientId, this.token);
-        } catch (error) {
-          this.socketManager?.closeSocket();
-          this._disconnectMezonAgentSSE();
-          throw error;
-        }
+        const sessionApi = await tempSessionManager.authenticate(this.clientId, this.token);
         if (!sessionApi) {
           throw new Error("Authenticate returned empty session.");
         }
@@ -424,10 +423,10 @@ export class MezonClientCore extends EventEmitter {
         this._applySessionEndpoints(activeSession);
       } catch (error) {
         console.error(
-          "[mezon-sdk] Re-authenticate failed during reconnect, attempting full login:",
+          "[mezon-sdk] Re-authenticate failed during reconnect:",
           error,
         );
-        return this.login();
+        throw error;
       }
     }
 
@@ -864,6 +863,7 @@ export class MezonClientCore extends EventEmitter {
   }
 
   connectMezonAgentSSE(): void {
+    this._agentSseConnected = true;
     if (!this._agentManager) {
       return;
     }
@@ -875,6 +875,7 @@ export class MezonClientCore extends EventEmitter {
   }
 
   protected _disconnectMezonAgentSSE(): void {
+    this._agentSseConnected = false;
     this._agentManager?.close();
   }
 }
