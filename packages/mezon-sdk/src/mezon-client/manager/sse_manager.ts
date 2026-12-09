@@ -23,6 +23,7 @@ export class EventSourceManager extends EventEmitter {
   private isManualClose = false;
   private currentPath: string | undefined;
   private currentQueryParams: Record<string, string | number> | undefined;
+  private lastDisconnectReason: string | null = null;
 
   constructor(config: SSEConfig) {
     super();
@@ -57,18 +58,24 @@ export class EventSourceManager extends EventEmitter {
     return this.state === SSEConnectionState.OPEN;
   }
 
+  get isReconnecting(): boolean {
+    return this.reconnectTimeout !== null || this.state === SSEConnectionState.CONNECTING;
+  }
+
   /**
    * Connect to the SSE endpoint
    * @param path Optional path to append to the base URL
    * @param queryParams Optional query parameters to add to the URL
    */
   connect(path?: string, queryParams?: Record<string, string | number>): void {
+    this.clearReconnectTimeout();
     if (this.eventSource) {
       this.close();
     }
 
     this.isManualClose = false;
     this.reconnectAttempts = 0;
+    this.lastDisconnectReason = null;
     this.currentPath = path;
     this.currentQueryParams = queryParams;
 
@@ -82,12 +89,24 @@ export class EventSourceManager extends EventEmitter {
   close(): void {
     this.isManualClose = true;
     this.clearReconnectTimeout();
+    this.lastDisconnectReason = null;
 
-    if (this.eventSource) {
-      this.eventSource.close();
-      this.eventSource = null;
+    if (this.closeCurrentEventSource()) {
       this.emit(SSEEvents.Close);
     }
+  }
+
+  private closeCurrentEventSource(): boolean {
+    if (!this.eventSource) {
+      return false;
+    }
+    const current = this.eventSource;
+    this.eventSource = null;
+    current.onopen = null;
+    current.onmessage = null;
+    current.onerror = null;
+    current.close();
+    return true;
   }
 
   private buildUrl(path?: string, queryParams?: Record<string, string | number>): string {
@@ -123,6 +142,7 @@ export class EventSourceManager extends EventEmitter {
   }
 
   private createEventSource(url: string): void {
+    this.closeCurrentEventSource();
     try {
       // Check if we're in a Node.js environment
       if (typeof EventSource === "undefined") {
@@ -150,25 +170,51 @@ export class EventSourceManager extends EventEmitter {
   }
 
   private setupEventHandlers(): void {
-    if (!this.eventSource) return;
+    const es = this.eventSource;
+    if (!es) return;
 
-    this.eventSource.onopen = () => {
+    es.onopen = () => {
+      if (this.eventSource !== es) return;
       const wasReconnecting = this.reconnectAttempts > 0;
       this.reconnectAttempts = 0;
+      this.lastDisconnectReason = null;
       if (wasReconnecting) {
         this.emit(SSEEvents.Reconnected);
       }
       this.emit(SSEEvents.Open);
     };
 
-    this.eventSource.onmessage = (event: MessageEvent) => {
+    es.onmessage = (event: MessageEvent) => {
+      if (this.eventSource !== es) return;
       const message = this.parseEvent(event);
       this.emit(SSEEvents.Message, message);
     };
 
-    this.eventSource.onerror = (error: Event) => {
+    es.onerror = (error: Event) => {
+      if (this.eventSource !== es) return;
       this.handleError(error);
     };
+
+    if (typeof es.addEventListener === "function") {
+      es.addEventListener("disconnect", (event: MessageEvent) => {
+        if (this.eventSource !== es) return;
+        this.lastDisconnectReason = this.extractDisconnectReason(event.data);
+      });
+    }
+  }
+
+  private extractDisconnectReason(raw: unknown): string | null {
+    if (typeof raw !== "string" || !raw.trim()) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(raw) as { message?: unknown };
+      if (typeof parsed?.message === "string" && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+    } catch {
+    }
+    return raw.trim();
   }
 
   private parseEvent(event: MessageEvent, eventType?: string): SSEMessage {
@@ -190,8 +236,10 @@ export class EventSourceManager extends EventEmitter {
       typeof errObj?.message === "string" && errObj.message.trim()
         ? errObj.message.trim()
         : "";
+    const disconnectReason = this.lastDisconnectReason;
+    this.lastDisconnectReason = null;
     const combined = [status, message].filter(Boolean).join(" ");
-    const raw = combined || "SSE connection error";
+    const raw = combined || disconnectReason || "SSE connection error";
     return raw.replace(/([?&]token=)[^&\s]+/gi, "$1[REDACTED]");
   }
 
@@ -226,10 +274,7 @@ export class EventSourceManager extends EventEmitter {
       return;
     }
 
-    if (this.eventSource) {
-      this.eventSource.close();
-      this.eventSource = null;
-    }
+    this.closeCurrentEventSource();
 
     const delay = this.calculateReconnectDelay();
     this.reconnectAttempts++;
@@ -242,6 +287,9 @@ export class EventSourceManager extends EventEmitter {
 
     this.reconnectTimeout = setTimeout(() => {
       this.reconnectTimeout = null;
+      if (this.isManualClose) {
+        return;
+      }
       const url = this.buildUrl(this.currentPath, this.currentQueryParams);
       this.createEventSource(url);
     }, delay);
