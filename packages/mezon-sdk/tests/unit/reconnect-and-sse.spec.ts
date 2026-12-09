@@ -287,4 +287,126 @@ describe("EventSourceManager error reporting and reconnect handling", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it("cancels pending reconnect timer when connect is called during backoff to prevent duplicate connection storms", async () => {
+    let requests = 0;
+    let duplicateKicks = 0;
+    const active: { res: http.ServerResponse | null } = { res: null };
+    const server = http.createServer((_req, res) => {
+      requests++;
+      if (active.res && !active.res.writableEnded) {
+        duplicateKicks++;
+        active.res.write('event: disconnect\ndata: {"message":"Duplicate connection from same appid"}\n\n');
+        active.res.end();
+      }
+      active.res = res;
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      res.write(`event: connected\ndata: {"connection_id":"c${requests}"}\n\n`);
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Expected TCP server address");
+    }
+
+    const manager = new EventSourceManager({
+      url: `http://127.0.0.1:${address.port}`,
+      appId: "2061341035941859328",
+      token: "super_secret_sse_token",
+      autoReconnect: true,
+      reconnectDelay: 120,
+      maxReconnectAttempts: 0,
+    });
+    jest.spyOn(manager as unknown as { calculateReconnectDelay: () => number }, "calculateReconnectDelay").mockReturnValue(120);
+
+    const waitOnce = (event: SSEEvents) =>
+      new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`Timed out waiting for ${event}`)), 3000);
+        manager.once(event, () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+
+    try {
+      expect(manager.isReconnecting).toBe(false);
+
+      const firstOpen = waitOnce(SSEEvents.Open);
+      manager.connect("api/sse/metadata");
+      expect(manager.isReconnecting).toBe(true);
+      await firstOpen;
+      expect(manager.isReconnecting).toBe(false);
+
+      const dropSeen = waitOnce(SSEEvents.Reconnecting);
+      active.res?.end();
+      await dropSeen;
+
+      expect(manager.isConnected).toBe(false);
+      expect(manager.isReconnecting).toBe(true);
+
+      const secondOpen = waitOnce(SSEEvents.Open);
+      manager.connect("api/sse/metadata");
+      await secondOpen;
+
+      await new Promise((resolve) => setTimeout(resolve, 1400));
+
+      expect(duplicateKicks).toBe(0);
+      expect(requests).toBe(2);
+      expect(manager.isConnected).toBe(true);
+      expect(manager.isReconnecting).toBe(false);
+    } finally {
+      manager.close();
+      expect(manager.isReconnecting).toBe(false);
+      if (active.res && !active.res.writableEnded) {
+        active.res.end();
+      }
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("reports server disconnect event message when stream closes after a disconnect notice", async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      res.write('event: disconnect\ndata: {"message":"Duplicate connection from same appid"}\n\n');
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Expected TCP server address");
+    }
+
+    const manager = new EventSourceManager({
+      url: `http://127.0.0.1:${address.port}`,
+      appId: "2061341035941859328",
+      token: "super_secret_sse_token",
+      autoReconnect: false,
+    });
+
+    try {
+      const errorPayload = await new Promise<{ message: string }>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Timed out waiting for SSE error")), 3000);
+        manager.once(SSEEvents.Error, (payload: { message: string }) => {
+          clearTimeout(timer);
+          resolve(payload);
+        });
+        manager.connect("api/sse/metadata");
+      });
+
+      expect(errorPayload.message).toBe("Duplicate connection from same appid");
+    } finally {
+      manager.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });
