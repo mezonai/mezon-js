@@ -3776,7 +3776,8 @@ export class Client {
 
   async updateUserDecoration(
     session: ApiSession,
-    frame: number
+    frame: number,
+    showProBadge?: boolean
   ): Promise<ApiUserDecoration> {
     if (
       this.autoFallbackHttp &&
@@ -3785,7 +3786,7 @@ export class Client {
       await this.transport.setFallbackSession(session);
     }
 
-    return this.transport.updateUserDecoration(frame);
+    return this.transport.updateUserDecoration(frame, showProBadge);
   }
 
   /** */

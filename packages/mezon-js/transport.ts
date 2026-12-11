@@ -3994,11 +3994,15 @@ export class MezonTransport {
 
   updateUserDecoration(
     frame: number,
+    showProBadge?: boolean,
     options = {}
   ): Promise<ApiUserDecoration> {
     const urlPath = "/mezon.api.Mezon/UpdateUserDecoration";
     const bodyWriter = tsproto.UpdateUserDecorationRequest.encode(
-      tsproto.UpdateUserDecorationRequest.fromPartial({ frame })
+      tsproto.UpdateUserDecorationRequest.fromPartial({
+        frame,
+        show_pro_badge: showProBadge,
+      })
     );
     const encodedBody = bodyWriter.finish();
 
