@@ -613,13 +613,13 @@ describe("mezon-js user decoration API", () => {
     expect(transport.getApiFromPath("UpdateUserDecoration")).toBe(227);
   });
 
-  it("encodes and decodes listUserDecorations including frames 5, 0, -1 and empty list", async () => {
+  it("encodes and decodes listUserDecorations including frames 5, 0, -1, show_pro_badge and empty list", async () => {
     const { client, sent, setReply } = createClientWithMockSend();
     const expected: ApiUserDecorationList = {
       decorations: [
-        { user_id: "101", frame: 5, pro_plan: true },
-        { user_id: "102", frame: 0, pro_plan: false },
-        { user_id: "103", frame: -1, pro_plan: true },
+        { user_id: "101", frame: 5, pro_plan: true, show_pro_badge: false },
+        { user_id: "102", frame: 0, pro_plan: false, show_pro_badge: true },
+        { user_id: "103", frame: -1, pro_plan: true, show_pro_badge: undefined },
       ],
     };
     setReply(
@@ -650,7 +650,9 @@ describe("mezon-js user decoration API", () => {
 
     setReply(
       tsproto.UserDecorationList.encode(
-        tsproto.UserDecorationList.fromPartial({ decorations: [{ user_id: "101", frame: 5, pro_plan: true }] }),
+        tsproto.UserDecorationList.fromPartial({
+          decorations: [{ user_id: "101", frame: 5, pro_plan: true, show_pro_badge: false }],
+        }),
       ).finish(),
     );
     const clanRes = await client.listUserDecorations(dummySession, [], "2114000554567929856");
@@ -658,37 +660,65 @@ describe("mezon-js user decoration API", () => {
       user_ids: [],
       clan_id: "2114000554567929856",
     });
-    expect(clanRes).toEqual({ decorations: [{ user_id: "101", frame: 5, pro_plan: true }] });
+    expect(clanRes).toEqual({
+      decorations: [{ user_id: "101", frame: 5, pro_plan: true, show_pro_badge: false }],
+    });
   });
 
-  it("encodes and decodes updateUserDecoration for frames 5, 0, and -1", async () => {
+  it("encodes and decodes updateUserDecoration for frames 5, 0, -1 and optional show_pro_badge", async () => {
     const { client, sent, setReply } = createClientWithMockSend();
-    const frames = [5, 0, -1];
-    for (let i = 0; i < frames.length; i++) {
-      const frame = frames[i];
-      const expected: ApiUserDecoration = { user_id: "101", frame, pro_plan: true };
+    const cases: Array<{ frame: number; showProBadge?: boolean }> = [
+      { frame: 5 },
+      { frame: 0, showProBadge: false },
+      { frame: -1, showProBadge: true },
+    ];
+    for (let i = 0; i < cases.length; i++) {
+      const { frame, showProBadge } = cases[i];
+      const expected: ApiUserDecoration = {
+        user_id: "101",
+        frame,
+        pro_plan: true,
+        show_pro_badge: showProBadge,
+      };
       setReply(
         tsproto.UserDecoration.encode(
           tsproto.UserDecoration.fromPartial(expected),
         ).finish(),
       );
-      const res = await client.updateUserDecoration(dummySession, frame);
+      const res = await client.updateUserDecoration(dummySession, frame, showProBadge);
       expect(sent[i].urlPath).toBe("/mezon.api.Mezon/UpdateUserDecoration");
-      expect(tsproto.UpdateUserDecorationRequest.decode(sent[i].body)).toEqual({ frame });
+      expect(tsproto.UpdateUserDecorationRequest.decode(sent[i].body)).toEqual({
+        frame,
+        show_pro_badge: showProBadge,
+      });
       expect(res).toEqual(expected);
     }
   });
 
   it("encodes/decodes user_decoration_updated_event and dispatches to onuserdecorationupdated", async () => {
-    for (const frame of [5, 0, -1]) {
+    for (const [frame, show_pro_badge] of [
+      [5, true],
+      [0, undefined],
+      [-1, false],
+    ] as const) {
       const decoded = rtapi.Envelope.decode(
         rtapi.Envelope.encode(
           rtapi.Envelope.fromPartial({
-            user_decoration_updated_event: { user_id: "101", frame, pro_plan: frame !== 0 },
+            user_decoration_updated_event: {
+              user_id: "101",
+              frame,
+              pro_plan: frame !== 0,
+              show_pro_badge,
+            },
           }),
         ).finish(),
       );
-      expect(decoded.user_decoration_updated_event).toEqual({ user_id: "101", frame, pro_plan: frame !== 0 });
+      expect(decoded.user_decoration_updated_event).toEqual({
+        user_id: "101",
+        frame,
+        pro_plan: frame !== 0,
+        show_pro_badge,
+      });
     }
 
     const client = new Client("defaultkey", "127.0.0.1", "7350", false, 5000, false);
@@ -710,12 +740,19 @@ describe("mezon-js user decoration API", () => {
     const decodedEnv = rtapi.Envelope.decode(
       rtapi.Envelope.encode(
         rtapi.Envelope.fromPartial({
-          user_decoration_updated_event: { user_id: "101", frame: -1, pro_plan: true },
+          user_decoration_updated_event: {
+            user_id: "101",
+            frame: -1,
+            pro_plan: true,
+            show_pro_badge: false,
+          },
         }),
       ).finish(),
     );
     await capturedHandlers!.onMessage(0, 0, decodedEnv);
-    expect(received).toEqual([{ user_id: "101", frame: -1, pro_plan: true }]);
+    expect(received).toEqual([
+      { user_id: "101", frame: -1, pro_plan: true, show_pro_badge: false },
+    ]);
     client.disconnect(false);
   });
 

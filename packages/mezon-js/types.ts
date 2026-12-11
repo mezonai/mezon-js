@@ -4217,6 +4217,7 @@ export interface ApiUserDecoration {
   user_id?: string;
   frame?: number;
   pro_plan?: boolean;
+  show_pro_badge?: boolean;
 }
 
 export interface ApiUserDecorationList {
@@ -4227,6 +4228,7 @@ export interface UserDecorationUpdatedEvent {
   user_id: string;
   frame: number;
   pro_plan: boolean;
+  show_pro_badge?: boolean;
 }
 
 /** A user's session used to authenticate messages. */
