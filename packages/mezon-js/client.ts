@@ -87,6 +87,11 @@ import {
   ApiUserDecoration,
   ApiUserDecorationList,
   UserDecorationUpdatedEvent,
+  ApiClanBadgeSet,
+  ApiClanBadgeSetList,
+  ApiUpdateClanBadgesRequest,
+  ApiUpdateMyClanBadgesRequest,
+  ClanBadgesUpdatedEvent,
   ApiPinMessageRequest,
   ApiPinMessagesList,
   ApiDeleteChannelDescRequest,
@@ -755,6 +760,10 @@ export class Client {
               this.onuserdecorationupdated(
                 <UserDecorationUpdatedEvent>message.user_decoration_updated_event
               );
+            } else if (message.clan_badges_updated_event) {
+              this.onclanbadgesupdated(
+                <ClanBadgesUpdatedEvent>message.clan_badges_updated_event
+              );
             } else if (message.pong) {
               if (this.verbose && typeof console !== "undefined") {
                 console.log("Pong message received: %o", message);
@@ -1362,6 +1371,12 @@ export class Client {
   ) {
     if (this.verbose && typeof console !== "undefined") {
       console.log(user_decoration_updated_event);
+    }
+  }
+
+  onclanbadgesupdated(set: ClanBadgesUpdatedEvent) {
+    if (this.verbose && typeof console !== "undefined") {
+      console.log(set);
     }
   }
 
@@ -3787,6 +3802,48 @@ export class Client {
     }
 
     return this.transport.updateUserDecoration(frame, showProBadge);
+  }
+
+  async listClanBadges(
+    session: ApiSession,
+    clanIds: string[]
+  ): Promise<ApiClanBadgeSetList> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.listClanBadges(clanIds);
+  }
+
+  async updateClanBadges(
+    session: ApiSession,
+    request: ApiUpdateClanBadgesRequest
+  ): Promise<ApiClanBadgeSet> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateClanBadges(request);
+  }
+
+  async updateMyClanBadges(
+    session: ApiSession,
+    request: ApiUpdateMyClanBadgesRequest
+  ): Promise<ApiUserDecoration> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateMyClanBadges(request);
   }
 
   /** */

@@ -4213,11 +4213,18 @@ export interface VoiceJoinReviewedEvent {
   url: string;
 }
 
+export interface ApiClanBadgeRef {
+  clan_id: string;
+  badge_id: string;
+}
+
 export interface ApiUserDecoration {
   user_id?: string;
   frame?: number;
   pro_plan?: boolean;
   show_pro_badge?: boolean;
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges?: ApiClanBadgeRef[];
 }
 
 export interface ApiUserDecorationList {
@@ -4229,6 +4236,39 @@ export interface UserDecorationUpdatedEvent {
   frame: number;
   pro_plan: boolean;
   show_pro_badge?: boolean;
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges: ApiClanBadgeRef[];
+}
+
+export interface ApiClanBadge {
+  id: string;
+  name: string;
+  icon: number;
+  color: number;
+}
+
+export interface ApiClanBadgeSet {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
+export interface ApiClanBadgeSetList {
+  sets: ApiClanBadgeSet[];
+}
+
+export interface ApiUpdateClanBadgesRequest {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
+export interface ApiUpdateMyClanBadgesRequest {
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges: ApiClanBadgeRef[];
+}
+
+export interface ClanBadgesUpdatedEvent {
+  clan_id: string;
+  badges: ApiClanBadge[];
 }
 
 /** A user's session used to authenticate messages. */
