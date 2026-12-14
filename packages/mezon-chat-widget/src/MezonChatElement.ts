@@ -328,7 +328,7 @@ export class MezonChatElement extends HTMLElement {
                         type: 'MEZON_LOGIN_SUCCESS',
                         data,
                      },
-                     '*',
+                     window.location.origin,
                   );
                } catch (e) {
                   throw new Error(
@@ -339,13 +339,17 @@ export class MezonChatElement extends HTMLElement {
                window.close();
             })
             .catch((err) => {
-               document.body.innerHTML = `
-            <div style="padding: 20px; font-family: sans-serif; color: #721c24; background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 5px;">
-                <h3>OAuth Error</h3>
-                <p>${err.message}</p>
-                <p>Check console for more details.</p>
-            </div>
-          `;
+               const box = document.createElement('div');
+               box.style.cssText =
+                  'padding: 20px; font-family: sans-serif; color: #721c24; background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 5px;';
+               const title = document.createElement('h3');
+               title.textContent = 'OAuth Error';
+               const message = document.createElement('p');
+               message.textContent = String(err?.message ?? err);
+               const hint = document.createElement('p');
+               hint.textContent = 'Check console for more details.';
+               box.append(title, message, hint);
+               document.body.replaceChildren(box);
             });
       }
    }

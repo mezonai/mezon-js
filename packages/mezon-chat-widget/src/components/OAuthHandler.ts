@@ -14,6 +14,9 @@ export class OAuthHandler {
 
   private setupMessageListener(): void {
     window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin || !this.popup || event.source !== this.popup) {
+        return;
+      }
       if (event.data && event.data.type === 'MEZON_LOGIN_SUCCESS') {
         this.handleLoginSuccess(event.data.data);
       }

@@ -171,6 +171,7 @@ export class AuthService implements IAuthService {
                }
 
                const handleMessage = async (event: MessageEvent) => {
+                  if (event.origin !== window.location.origin || event.source !== popup) return;
                   if (event.data?.type !== 'MEZON_LOGIN_SUCCESS') return;
 
                   window.removeEventListener('message', handleMessage);
