@@ -4,6 +4,7 @@ import headerIconSvg from '../icons/logo.svg';
 import { ChatService } from '../services/ChatService';
 import { ChatMessage, MezonLightChatConfig, UserInfo } from '../types';
 import { LoginView } from './LoginView';
+import { sanitizeSvgIcon } from './sanitizeSvgIcon';
 export class ChatWidget {
    private container: HTMLElement;
    private messagesContainer: HTMLElement;
@@ -117,9 +118,7 @@ export class ChatWidget {
       const icon = this.iconHeader?.trim() || '';
 
       if (icon.startsWith('<svg') || icon.startsWith('<?xml')) {
-         const parser = new DOMParser();
-         const doc = parser.parseFromString(icon, 'image/svg+xml');
-         const svgElement = doc.querySelector('svg');
+         const svgElement = sanitizeSvgIcon(icon);
 
          if (svgElement) {
             if (!svgElement.getAttribute('viewBox')) {

@@ -37,7 +37,7 @@ import {
   RoomMetadataEvent,
   SSEMessage,
 } from "../../interfaces";
-import { generateSnowflakeId, parseUrlToHostAndSSL, formatErrorMessage, waitFor2nTimeout } from "../../utils/helper";
+import { assertNoApiUrlDowngrade, generateSnowflakeId, parseUrlToHostAndSSL, formatErrorMessage, waitFor2nTimeout } from "../../utils/helper";
 import { ChannelManager } from "../manager/channel_manager";
 import { User, UserInitData } from "../structures/User";
 import { AsyncThrottleQueue } from "../utils/AsyncThrottleQueue";
@@ -387,6 +387,7 @@ export class MezonClientCore extends EventEmitter {
       const wsUrl = payload.ws_url?.trim();
       const tcpUrl = payload.tcp_url?.trim();
       const sessionId = payload.session_id?.trim();
+      assertNoApiUrlDowngrade(this.loginBasePath, apiUrl);
       if (apiUrl) session.api_url = apiUrl;
       if (wsUrl) session.ws_url = wsUrl;
       if (tcpUrl) session.tcp_url = tcpUrl;
