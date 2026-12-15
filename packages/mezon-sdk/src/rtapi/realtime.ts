@@ -11,6 +11,8 @@ import {
   ChannelDescription as ChannelDescription1,
   ChannelMessage,
   ChannelMessageHeader,
+  ClanBadgeRef,
+  ClanBadgeSet,
   CreateEventRequest,
   GiveCoffeeEvent,
   ListChannelBadgeCountRequest,
@@ -464,7 +466,11 @@ export interface Envelope {
     | VoiceJoinReviewedEvent
     | undefined;
   /** A user's avatar decoration changed (sent to the user's clans and to their own notifications stream) */
-  user_decoration_updated_event?: UserDecorationUpdatedEvent | undefined;
+  user_decoration_updated_event?:
+    | UserDecorationUpdatedEvent
+    | undefined;
+  /** The badges of a clan were changed (sent to the clan; the whole set) */
+  clan_badges_updated_event?: ClanBadgeSet | undefined;
 }
 
 export interface SfuBreakoutRoomEvent {
@@ -1974,7 +1980,12 @@ export interface UserDecorationUpdatedEvent {
   frame: number;
   /** The user's current Pro state; also sent when Pro is unlocked or expires. */
   pro_plan: boolean;
-  show_pro_badge: boolean | undefined;
+  show_pro_badge:
+    | boolean
+    | undefined;
+  /** Clan badges the user wears; see api.UserDecoration */
+  clan_badge: ClanBadgeRef | undefined;
+  profile_clan_badges: ClanBadgeRef[];
 }
 
 function createBaseEnvelope(): Envelope {
@@ -2087,6 +2098,7 @@ function createBaseEnvelope(): Envelope {
     voice_join_waiting_event: undefined,
     voice_join_reviewed_event: undefined,
     user_decoration_updated_event: undefined,
+    clan_badges_updated_event: undefined,
   };
 }
 
@@ -2416,6 +2428,9 @@ export const Envelope = {
     }
     if (message.user_decoration_updated_event !== undefined) {
       UserDecorationUpdatedEvent.encode(message.user_decoration_updated_event, writer.uint32(882).fork()).ldelim();
+    }
+    if (message.clan_badges_updated_event !== undefined) {
+      ClanBadgeSet.encode(message.clan_badges_updated_event, writer.uint32(890).fork()).ldelim();
     }
     return writer;
   },
@@ -3183,6 +3198,13 @@ export const Envelope = {
 
           message.user_decoration_updated_event = UserDecorationUpdatedEvent.decode(reader, reader.uint32());
           continue;
+        case 111:
+          if (tag !== 890) {
+            break;
+          }
+
+          message.clan_badges_updated_event = ClanBadgeSet.decode(reader, reader.uint32());
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3449,6 +3471,9 @@ export const Envelope = {
         : undefined,
       user_decoration_updated_event: isSet(object.user_decoration_updated_event)
         ? UserDecorationUpdatedEvent.fromJSON(object.user_decoration_updated_event)
+        : undefined,
+      clan_badges_updated_event: isSet(object.clan_badges_updated_event)
+        ? ClanBadgeSet.fromJSON(object.clan_badges_updated_event)
         : undefined,
     };
   },
@@ -3780,6 +3805,9 @@ export const Envelope = {
     }
     if (message.user_decoration_updated_event !== undefined) {
       obj.user_decoration_updated_event = UserDecorationUpdatedEvent.toJSON(message.user_decoration_updated_event);
+    }
+    if (message.clan_badges_updated_event !== undefined) {
+      obj.clan_badges_updated_event = ClanBadgeSet.toJSON(message.clan_badges_updated_event);
     }
     return obj;
   },
@@ -4144,6 +4172,10 @@ export const Envelope = {
     message.user_decoration_updated_event =
       (object.user_decoration_updated_event !== undefined && object.user_decoration_updated_event !== null)
         ? UserDecorationUpdatedEvent.fromPartial(object.user_decoration_updated_event)
+        : undefined;
+    message.clan_badges_updated_event =
+      (object.clan_badges_updated_event !== undefined && object.clan_badges_updated_event !== null)
+        ? ClanBadgeSet.fromPartial(object.clan_badges_updated_event)
         : undefined;
     return message;
   },
@@ -19027,7 +19059,14 @@ export const VoiceJoinReviewedEvent = {
 };
 
 function createBaseUserDecorationUpdatedEvent(): UserDecorationUpdatedEvent {
-  return { user_id: "0", frame: 0, pro_plan: false, show_pro_badge: undefined };
+  return {
+    user_id: "0",
+    frame: 0,
+    pro_plan: false,
+    show_pro_badge: undefined,
+    clan_badge: undefined,
+    profile_clan_badges: [],
+  };
 }
 
 export const UserDecorationUpdatedEvent = {
@@ -19043,6 +19082,12 @@ export const UserDecorationUpdatedEvent = {
     }
     if (message.show_pro_badge !== undefined) {
       BoolValue.encode({ value: message.show_pro_badge! }, writer.uint32(34).fork()).ldelim();
+    }
+    if (message.clan_badge !== undefined) {
+      ClanBadgeRef.encode(message.clan_badge, writer.uint32(42).fork()).ldelim();
+    }
+    for (const v of message.profile_clan_badges) {
+      ClanBadgeRef.encode(v!, writer.uint32(50).fork()).ldelim();
     }
     return writer;
   },
@@ -19082,6 +19127,20 @@ export const UserDecorationUpdatedEvent = {
 
           message.show_pro_badge = BoolValue.decode(reader, reader.uint32()).value;
           continue;
+        case 5:
+          if (tag !== 42) {
+            break;
+          }
+
+          message.clan_badge = ClanBadgeRef.decode(reader, reader.uint32());
+          continue;
+        case 6:
+          if (tag !== 50) {
+            break;
+          }
+
+          message.profile_clan_badges.push(ClanBadgeRef.decode(reader, reader.uint32()));
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -19097,6 +19156,10 @@ export const UserDecorationUpdatedEvent = {
       frame: isSet(object.frame) ? globalThis.Number(object.frame) : 0,
       pro_plan: isSet(object.pro_plan) ? globalThis.Boolean(object.pro_plan) : false,
       show_pro_badge: isSet(object.show_pro_badge) ? Boolean(object.show_pro_badge) : undefined,
+      clan_badge: isSet(object.clan_badge) ? ClanBadgeRef.fromJSON(object.clan_badge) : undefined,
+      profile_clan_badges: globalThis.Array.isArray(object?.profile_clan_badges)
+        ? object.profile_clan_badges.map((e: any) => ClanBadgeRef.fromJSON(e))
+        : [],
     };
   },
 
@@ -19114,6 +19177,12 @@ export const UserDecorationUpdatedEvent = {
     if (message.show_pro_badge !== undefined) {
       obj.show_pro_badge = message.show_pro_badge;
     }
+    if (message.clan_badge !== undefined) {
+      obj.clan_badge = ClanBadgeRef.toJSON(message.clan_badge);
+    }
+    if (message.profile_clan_badges?.length) {
+      obj.profile_clan_badges = message.profile_clan_badges.map((e) => ClanBadgeRef.toJSON(e));
+    }
     return obj;
   },
 
@@ -19126,6 +19195,10 @@ export const UserDecorationUpdatedEvent = {
     message.frame = object.frame ?? 0;
     message.pro_plan = object.pro_plan ?? false;
     message.show_pro_badge = object.show_pro_badge ?? undefined;
+    message.clan_badge = (object.clan_badge !== undefined && object.clan_badge !== null)
+      ? ClanBadgeRef.fromPartial(object.clan_badge)
+      : undefined;
+    message.profile_clan_badges = object.profile_clan_badges?.map((e) => ClanBadgeRef.fromPartial(e)) || [];
     return message;
   },
 };

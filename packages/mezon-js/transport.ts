@@ -99,6 +99,10 @@ import {
   ApiReviewVoiceJoinResponse,
   ApiUserDecoration,
   ApiUserDecorationList,
+  ApiClanBadgeSet,
+  ApiClanBadgeSetList,
+  ApiUpdateClanBadgesRequest,
+  ApiUpdateMyClanBadgesRequest,
   ApiGenerateClanWebhookRequest,
   ApiGenerateClanWebhookResponse,
   ApiGenerateMeetTokenExternalResponse,
@@ -473,6 +477,10 @@ enum ApiNameEnum {
   ReviewVoiceJoin,
   ListUserDecorations,
   UpdateUserDecoration,
+  UpdateThreadPrivate,
+  ListClanBadges,
+  UpdateClanBadges,
+  UpdateMyClanBadges,
 }
 
 export interface MezonTransportHandlers {
@@ -4002,6 +4010,120 @@ export class MezonTransport {
       tsproto.UpdateUserDecorationRequest.fromPartial({
         frame,
         show_pro_badge: showProBadge,
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.UserDecoration.decode(
+          response.message
+        ) as ApiUserDecoration;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  listClanBadges(
+    clanIds: string[],
+    options = {}
+  ): Promise<ApiClanBadgeSetList> {
+    const urlPath = "/mezon.api.Mezon/ListClanBadges";
+    const bodyWriter = tsproto.ListClanBadgesRequest.encode(
+      tsproto.ListClanBadgesRequest.fromPartial({
+        clan_ids: clanIds ?? [],
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.ClanBadgeSetList.decode(
+          response.message
+        ) as ApiClanBadgeSetList;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  updateClanBadges(
+    body: ApiUpdateClanBadgesRequest,
+    options = {}
+  ): Promise<ApiClanBadgeSet> {
+    const urlPath = "/mezon.api.Mezon/UpdateClanBadges";
+    const bodyWriter = tsproto.UpdateClanBadgesRequest.encode(
+      tsproto.UpdateClanBadgesRequest.fromPartial({
+        clan_id: body.clan_id,
+        badges: (body.badges ?? []).map((badge) => ({
+          id: badge.id ?? "0",
+          name: badge.name,
+          icon: badge.icon,
+          color: badge.color,
+        })),
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.ClanBadgeSet.decode(
+          response.message
+        ) as ApiClanBadgeSet;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  updateMyClanBadges(
+    body: ApiUpdateMyClanBadgesRequest,
+    options = {}
+  ): Promise<ApiUserDecoration> {
+    const urlPath = "/mezon.api.Mezon/UpdateMyClanBadges";
+    const bodyWriter = tsproto.UpdateMyClanBadgesRequest.encode(
+      tsproto.UpdateMyClanBadgesRequest.fromPartial({
+        clan_badge: body.clan_badge
+          ? {
+              clan_id: body.clan_badge.clan_id,
+              badge_id: body.clan_badge.badge_id,
+            }
+          : undefined,
+        profile_clan_badges: (body.profile_clan_badges ?? []).map((ref) => ({
+          clan_id: ref.clan_id,
+          badge_id: ref.badge_id,
+        })),
       })
     );
     const encodedBody = bodyWriter.finish();
