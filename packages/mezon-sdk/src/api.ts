@@ -27,7 +27,16 @@ import {
 import { ChannelMessageAck } from "./interfaces/socket";
 import { buildFetchOptions } from "./utils";
 import { encode } from "js-base64";
-import { RateLimiter } from "./mezon-client/manager/rate-limit_manager";
+import {
+  DEFAULT_API_QUEUE_DELAY_MS,
+  DEFAULT_MAX_RATE_LIMIT_RETRIES,
+  RateLimiter,
+  computeRateLimitDelayMs,
+  createAbortError,
+  isAlwaysHotPathApi,
+  isMezonApiHttpUrl,
+  sleepWithSignal,
+} from "./mezon-client/manager/rate-limit_manager";
 import type { MezonTransport } from "./socket";
 import * as tsproto from "./api/api";
 import * as rtproto from "./rtapi/realtime";
@@ -36,11 +45,12 @@ import {
   trimAbridgedPadding,
 } from "./transport/protobuf_decode";
 
-const DEFAULT_API_QUEUE_DELAY_MS = 1024;
-const GLOBAL_LIMITER = new RateLimiter(DEFAULT_API_QUEUE_DELAY_MS);
+let defaultApiQueueDelayMs = DEFAULT_API_QUEUE_DELAY_MS;
 
 export function setApiQueueDelay(minTimeMs: number): void {
-  GLOBAL_LIMITER.setMinTime(minTimeMs);
+  if (Number.isFinite(minTimeMs) && minTimeMs >= 0) {
+    defaultApiQueueDelayMs = minTimeMs;
+  }
 }
 
 export { DEFAULT_API_QUEUE_DELAY_MS };
@@ -68,12 +78,20 @@ function decodeGenerateMeetTokenResponse(
 
 export class MezonApi {
   private transport?: Pick<MezonTransport, "isOpen" | "send">;
+  private readonly limiter: RateLimiter;
+  private maxRateLimitRetries = DEFAULT_MAX_RATE_LIMIT_RETRIES;
 
   constructor(
     readonly apiKey: string,
     public basePath: string,
     readonly timeoutMs: number,
-  ) { }
+  ) {
+    this.limiter = new RateLimiter(defaultApiQueueDelayMs);
+  }
+
+  setQueueDelay(minTimeMs: number): void {
+    this.limiter.setMinTime(minTimeMs);
+  }
 
   setBasePath(basePath: string): void {
     this.basePath = basePath;
@@ -128,10 +146,22 @@ export class MezonApi {
     const fetchOptions = buildFetchOptions("POST", {}, "");
     fetchOptions.body = encodedBody;
 
-    const response = await this.transport.send(
-      { urlPath, fetchOptions },
-      this.timeoutMs,
-    );
+    const trackSocketActivity = !isAlwaysHotPathApi(urlPath);
+    if (trackSocketActivity) {
+      this.limiter.recordSocketActivity();
+    }
+
+    let response: { code: number; message: unknown };
+    try {
+      response = await this.transport.send(
+        { urlPath, fetchOptions },
+        this.timeoutMs,
+      );
+    } finally {
+      if (trackSocketActivity) {
+        this.limiter.recordSocketActivity();
+      }
+    }
 
     if (response.code != 0) {
       throw response;
@@ -163,22 +193,70 @@ export class MezonApi {
     fullUrl: string,
     fetchOptions: RequestInit,
   ): Promise<Response> {
-    return GLOBAL_LIMITER.schedule(async () => {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), this.timeoutMs);
+    const callerSignal = fetchOptions.signal ?? undefined;
+    const syncWithSocket = isMezonApiHttpUrl(fullUrl);
+    return this.limiter.schedule(
+      async () => {
+        for (let attempt = 0; ; attempt++) {
+          if (callerSignal?.aborted) {
+            throw createAbortError(callerSignal);
+          }
+          const controller = new AbortController();
+          let timedOut = false;
+          const onCallerAbort = () => controller.abort();
+          callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+          const timer =
+            this.timeoutMs > 0 && Number.isFinite(this.timeoutMs)
+              ? setTimeout(() => {
+                  timedOut = true;
+                  controller.abort();
+                }, this.timeoutMs)
+              : undefined;
 
-      try {
-        return await fetch(fullUrl, {
-          ...fetchOptions,
-          signal: controller.signal,
-        });
-      } catch (e: any) {
-        if (e?.name === "AbortError") throw new Error("Request timed out.");
-        throw e;
-      } finally {
-        clearTimeout(t);
-      }
-    });
+          let response: Response;
+          try {
+            response = await fetch(fullUrl, {
+              ...fetchOptions,
+              signal: controller.signal,
+            });
+          } catch (e) {
+            if (timedOut) {
+              throw new Error("Request timed out.");
+            }
+            if (callerSignal?.aborted) {
+              throw createAbortError(callerSignal);
+            }
+            throw e;
+          } finally {
+            if (timer !== undefined) {
+              clearTimeout(timer);
+            }
+            callerSignal?.removeEventListener("abort", onCallerAbort);
+          }
+
+          if (response.status === 429 && attempt < this.maxRateLimitRetries) {
+            const retryAfter = response.headers?.get?.("retry-after");
+            await Promise.resolve()
+              .then(() => response.body?.cancel?.())
+              .catch(() => undefined);
+            this.limiter.recordHttpActivity();
+            const delayMs = computeRateLimitDelayMs(
+              attempt,
+              this.limiter.getMinTime(),
+              retryAfter,
+            );
+            await sleepWithSignal(delayMs, callerSignal);
+            if (syncWithSocket) {
+              await this.limiter.waitForSocketGap(callerSignal);
+            }
+            continue;
+          }
+
+          return response;
+        }
+      },
+      { signal: callerSignal, syncWithSocket },
+    );
   }
 
   private async handleResponse<T = any>(
@@ -189,9 +267,11 @@ export class MezonApi {
     },
   ): Promise<T> {
     if (!response.ok) {
-      throw new Error(
+      const error = new Error(
         `Request failed with status ${response.status} ${response.statusText}`,
-      );
+      ) as Error & { status?: number };
+      error.status = response.status;
+      throw error;
     }
 
     if (response.status === 204) {
