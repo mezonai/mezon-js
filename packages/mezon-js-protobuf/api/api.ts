@@ -3806,6 +3806,10 @@ export interface LinkAccountConfirmRequest {
   status: number;
   /** The confirm code */
   otp_code: string;
+  /** The OTP delivery channel ("email" or "sms") */
+  otp_type: string;
+  /** Masked email address when OTP is delivered via email */
+  mask_email: string;
 }
 
 export interface QuickMenuAccess {
@@ -40418,7 +40422,7 @@ export const AccountMezon_VarsEntry = {
 };
 
 function createBaseLinkAccountConfirmRequest(): LinkAccountConfirmRequest {
-  return { req_id: "", status: 0, otp_code: "" };
+  return { req_id: "", status: 0, otp_code: "", otp_type: "", mask_email: "" };
 }
 
 export const LinkAccountConfirmRequest = {
@@ -40431,6 +40435,12 @@ export const LinkAccountConfirmRequest = {
     }
     if (message.otp_code !== "") {
       writer.uint32(26).string(message.otp_code);
+    }
+    if (message.otp_type !== "") {
+      writer.uint32(34).string(message.otp_type);
+    }
+    if (message.mask_email !== "") {
+      writer.uint32(42).string(message.mask_email);
     }
     return writer;
   },
@@ -40463,6 +40473,20 @@ export const LinkAccountConfirmRequest = {
 
           message.otp_code = reader.string();
           continue;
+        case 4:
+          if (tag !== 34) {
+            break;
+          }
+
+          message.otp_type = reader.string();
+          continue;
+        case 5:
+          if (tag !== 42) {
+            break;
+          }
+
+          message.mask_email = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -40477,6 +40501,8 @@ export const LinkAccountConfirmRequest = {
       req_id: isSet(object.req_id) ? globalThis.String(object.req_id) : "",
       status: isSet(object.status) ? globalThis.Number(object.status) : 0,
       otp_code: isSet(object.otp_code) ? globalThis.String(object.otp_code) : "",
+      otp_type: isSet(object.otp_type) ? globalThis.String(object.otp_type) : "",
+      mask_email: isSet(object.mask_email) ? globalThis.String(object.mask_email) : "",
     };
   },
 
@@ -40491,6 +40517,12 @@ export const LinkAccountConfirmRequest = {
     if (message.otp_code !== "") {
       obj.otp_code = message.otp_code;
     }
+    if (message.otp_type !== "") {
+      obj.otp_type = message.otp_type;
+    }
+    if (message.mask_email !== "") {
+      obj.mask_email = message.mask_email;
+    }
     return obj;
   },
 
@@ -40502,6 +40534,8 @@ export const LinkAccountConfirmRequest = {
     message.req_id = object.req_id ?? "";
     message.status = object.status ?? 0;
     message.otp_code = object.otp_code ?? "";
+    message.otp_type = object.otp_type ?? "";
+    message.mask_email = object.mask_email ?? "";
     return message;
   },
 };
