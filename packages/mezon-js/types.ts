@@ -5207,6 +5207,10 @@ export interface ApiLinkAccountConfirmRequest {
   req_id?: string;
   //
   status?: number;
+  //
+  otp_type?: string;
+  //
+  mask_email?: string;
 }
 
 /**  */

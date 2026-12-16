@@ -11,6 +11,8 @@ import {
   ChannelDescription as ChannelDescription1,
   ChannelMessage,
   ChannelMessageHeader,
+  ClanBadgeRef,
+  ClanBadgeSet,
   CreateEventRequest,
   GiveCoffeeEvent,
   ListChannelBadgeCountRequest,
@@ -460,7 +462,19 @@ export interface Envelope {
     | VoiceJoinWaitingEvent
     | undefined;
   /** Sent to a waiting user (with SFU token/url on approval) and to active participants when a voice join request is resolved */
-  voice_join_reviewed_event?: VoiceJoinReviewedEvent | undefined;
+  voice_join_reviewed_event?:
+    | VoiceJoinReviewedEvent
+    | undefined;
+  /** A user's avatar decoration changed (sent to the user's clans and to their own notifications stream) */
+  user_decoration_updated_event?:
+    | UserDecorationUpdatedEvent
+    | undefined;
+  /** The badges of a clan were changed (sent to the clan; the whole set) */
+  clan_badges_updated_event?:
+    | ClanBadgeSet
+    | undefined;
+  /** Event synced across a user's device sessions and persisted in Valkey for offline platforms */
+  offline_consume_event?: OfflineConsumeEvent | undefined;
 }
 
 export interface SfuBreakoutRoomEvent {
@@ -1619,6 +1633,8 @@ export interface UserProfileUpdatedEvent {
   /** profile banner url */
   banner: string;
   pro_plan: boolean;
+  /** Unused: frame changes are sent as UserDecorationUpdatedEvent */
+  frame: number | undefined;
 }
 
 export interface ConfirmLinkMezonOTPData {
@@ -1962,6 +1978,26 @@ export interface VoiceJoinReviewedEvent {
   url: string;
 }
 
+/** A user's avatar decoration changed. frame: -1 hidden, 0 automatic, n = frame n of the client catalog. */
+export interface UserDecorationUpdatedEvent {
+  user_id: string;
+  frame: number;
+  /** The user's current Pro state; also sent when Pro is unlocked or expires. */
+  pro_plan: boolean;
+  show_pro_badge:
+    | boolean
+    | undefined;
+  /** Clan badges the user wears; see api.UserDecoration */
+  clan_badge: ClanBadgeRef | undefined;
+  profile_clan_badges: ClanBadgeRef[];
+}
+
+export interface OfflineConsumeEvent {
+  event_type: string;
+  data: Uint8Array;
+  created_at: string;
+}
+
 function createBaseEnvelope(): Envelope {
   return {
     cid: 0,
@@ -2071,6 +2107,9 @@ function createBaseEnvelope(): Envelope {
     friend_state_updated: undefined,
     voice_join_waiting_event: undefined,
     voice_join_reviewed_event: undefined,
+    user_decoration_updated_event: undefined,
+    clan_badges_updated_event: undefined,
+    offline_consume_event: undefined,
   };
 }
 
@@ -2397,6 +2436,15 @@ export const Envelope = {
     }
     if (message.voice_join_reviewed_event !== undefined) {
       VoiceJoinReviewedEvent.encode(message.voice_join_reviewed_event, writer.uint32(874).fork()).ldelim();
+    }
+    if (message.user_decoration_updated_event !== undefined) {
+      UserDecorationUpdatedEvent.encode(message.user_decoration_updated_event, writer.uint32(882).fork()).ldelim();
+    }
+    if (message.clan_badges_updated_event !== undefined) {
+      ClanBadgeSet.encode(message.clan_badges_updated_event, writer.uint32(890).fork()).ldelim();
+    }
+    if (message.offline_consume_event !== undefined) {
+      OfflineConsumeEvent.encode(message.offline_consume_event, writer.uint32(898).fork()).ldelim();
     }
     return writer;
   },
@@ -3157,6 +3205,27 @@ export const Envelope = {
 
           message.voice_join_reviewed_event = VoiceJoinReviewedEvent.decode(reader, reader.uint32());
           continue;
+        case 110:
+          if (tag !== 882) {
+            break;
+          }
+
+          message.user_decoration_updated_event = UserDecorationUpdatedEvent.decode(reader, reader.uint32());
+          continue;
+        case 111:
+          if (tag !== 890) {
+            break;
+          }
+
+          message.clan_badges_updated_event = ClanBadgeSet.decode(reader, reader.uint32());
+          continue;
+        case 112:
+          if (tag !== 898) {
+            break;
+          }
+
+          message.offline_consume_event = OfflineConsumeEvent.decode(reader, reader.uint32());
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3420,6 +3489,15 @@ export const Envelope = {
         : undefined,
       voice_join_reviewed_event: isSet(object.voice_join_reviewed_event)
         ? VoiceJoinReviewedEvent.fromJSON(object.voice_join_reviewed_event)
+        : undefined,
+      user_decoration_updated_event: isSet(object.user_decoration_updated_event)
+        ? UserDecorationUpdatedEvent.fromJSON(object.user_decoration_updated_event)
+        : undefined,
+      clan_badges_updated_event: isSet(object.clan_badges_updated_event)
+        ? ClanBadgeSet.fromJSON(object.clan_badges_updated_event)
+        : undefined,
+      offline_consume_event: isSet(object.offline_consume_event)
+        ? OfflineConsumeEvent.fromJSON(object.offline_consume_event)
         : undefined,
     };
   },
@@ -3748,6 +3826,15 @@ export const Envelope = {
     }
     if (message.voice_join_reviewed_event !== undefined) {
       obj.voice_join_reviewed_event = VoiceJoinReviewedEvent.toJSON(message.voice_join_reviewed_event);
+    }
+    if (message.user_decoration_updated_event !== undefined) {
+      obj.user_decoration_updated_event = UserDecorationUpdatedEvent.toJSON(message.user_decoration_updated_event);
+    }
+    if (message.clan_badges_updated_event !== undefined) {
+      obj.clan_badges_updated_event = ClanBadgeSet.toJSON(message.clan_badges_updated_event);
+    }
+    if (message.offline_consume_event !== undefined) {
+      obj.offline_consume_event = OfflineConsumeEvent.toJSON(message.offline_consume_event);
     }
     return obj;
   },
@@ -4108,6 +4195,18 @@ export const Envelope = {
     message.voice_join_reviewed_event =
       (object.voice_join_reviewed_event !== undefined && object.voice_join_reviewed_event !== null)
         ? VoiceJoinReviewedEvent.fromPartial(object.voice_join_reviewed_event)
+        : undefined;
+    message.user_decoration_updated_event =
+      (object.user_decoration_updated_event !== undefined && object.user_decoration_updated_event !== null)
+        ? UserDecorationUpdatedEvent.fromPartial(object.user_decoration_updated_event)
+        : undefined;
+    message.clan_badges_updated_event =
+      (object.clan_badges_updated_event !== undefined && object.clan_badges_updated_event !== null)
+        ? ClanBadgeSet.fromPartial(object.clan_badges_updated_event)
+        : undefined;
+    message.offline_consume_event =
+      (object.offline_consume_event !== undefined && object.offline_consume_event !== null)
+        ? OfflineConsumeEvent.fromPartial(object.offline_consume_event)
         : undefined;
     return message;
   },
@@ -14256,6 +14355,7 @@ function createBaseUserProfileUpdatedEvent(): UserProfileUpdatedEvent {
     encrypt_private_key: "",
     banner: "",
     pro_plan: false,
+    frame: undefined,
   };
 }
 
@@ -14287,6 +14387,9 @@ export const UserProfileUpdatedEvent = {
     }
     if (message.pro_plan !== false) {
       writer.uint32(72).bool(message.pro_plan);
+    }
+    if (message.frame !== undefined) {
+      Int32Value.encode({ value: message.frame! }, writer.uint32(82).fork()).ldelim();
     }
     return writer;
   },
@@ -14361,6 +14464,13 @@ export const UserProfileUpdatedEvent = {
 
           message.pro_plan = reader.bool();
           continue;
+        case 10:
+          if (tag !== 82) {
+            break;
+          }
+
+          message.frame = Int32Value.decode(reader, reader.uint32()).value;
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -14381,6 +14491,7 @@ export const UserProfileUpdatedEvent = {
       encrypt_private_key: isSet(object.encrypt_private_key) ? globalThis.String(object.encrypt_private_key) : "",
       banner: isSet(object.banner) ? globalThis.String(object.banner) : "",
       pro_plan: isSet(object.pro_plan) ? globalThis.Boolean(object.pro_plan) : false,
+      frame: isSet(object.frame) ? Number(object.frame) : undefined,
     };
   },
 
@@ -14413,6 +14524,9 @@ export const UserProfileUpdatedEvent = {
     if (message.pro_plan !== false) {
       obj.pro_plan = message.pro_plan;
     }
+    if (message.frame !== undefined) {
+      obj.frame = message.frame;
+    }
     return obj;
   },
 
@@ -14430,6 +14544,7 @@ export const UserProfileUpdatedEvent = {
     message.encrypt_private_key = object.encrypt_private_key ?? "";
     message.banner = object.banner ?? "";
     message.pro_plan = object.pro_plan ?? false;
+    message.frame = object.frame ?? undefined;
     return message;
   },
 };
@@ -18970,6 +19085,240 @@ export const VoiceJoinReviewedEvent = {
     message.approved = object.approved ?? false;
     message.token = object.token ?? "";
     message.url = object.url ?? "";
+    return message;
+  },
+};
+
+function createBaseUserDecorationUpdatedEvent(): UserDecorationUpdatedEvent {
+  return {
+    user_id: "0",
+    frame: 0,
+    pro_plan: false,
+    show_pro_badge: undefined,
+    clan_badge: undefined,
+    profile_clan_badges: [],
+  };
+}
+
+export const UserDecorationUpdatedEvent = {
+  encode(message: UserDecorationUpdatedEvent, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
+    if (message.user_id !== "0") {
+      writer.uint32(8).int64(message.user_id);
+    }
+    if (message.frame !== 0) {
+      writer.uint32(16).int32(message.frame);
+    }
+    if (message.pro_plan !== false) {
+      writer.uint32(24).bool(message.pro_plan);
+    }
+    if (message.show_pro_badge !== undefined) {
+      BoolValue.encode({ value: message.show_pro_badge! }, writer.uint32(34).fork()).ldelim();
+    }
+    if (message.clan_badge !== undefined) {
+      ClanBadgeRef.encode(message.clan_badge, writer.uint32(42).fork()).ldelim();
+    }
+    for (const v of message.profile_clan_badges) {
+      ClanBadgeRef.encode(v!, writer.uint32(50).fork()).ldelim();
+    }
+    return writer;
+  },
+
+  decode(input: _m0.Reader | Uint8Array, length?: number): UserDecorationUpdatedEvent {
+    const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseUserDecorationUpdatedEvent();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1:
+          if (tag !== 8) {
+            break;
+          }
+
+          message.user_id = longToString(reader.int64() as Long);
+          continue;
+        case 2:
+          if (tag !== 16) {
+            break;
+          }
+
+          message.frame = reader.int32();
+          continue;
+        case 3:
+          if (tag !== 24) {
+            break;
+          }
+
+          message.pro_plan = reader.bool();
+          continue;
+        case 4:
+          if (tag !== 34) {
+            break;
+          }
+
+          message.show_pro_badge = BoolValue.decode(reader, reader.uint32()).value;
+          continue;
+        case 5:
+          if (tag !== 42) {
+            break;
+          }
+
+          message.clan_badge = ClanBadgeRef.decode(reader, reader.uint32());
+          continue;
+        case 6:
+          if (tag !== 50) {
+            break;
+          }
+
+          message.profile_clan_badges.push(ClanBadgeRef.decode(reader, reader.uint32()));
+          continue;
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skipType(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): UserDecorationUpdatedEvent {
+    return {
+      user_id: isSet(object.user_id) ? globalThis.String(object.user_id) : "0",
+      frame: isSet(object.frame) ? globalThis.Number(object.frame) : 0,
+      pro_plan: isSet(object.pro_plan) ? globalThis.Boolean(object.pro_plan) : false,
+      show_pro_badge: isSet(object.show_pro_badge) ? Boolean(object.show_pro_badge) : undefined,
+      clan_badge: isSet(object.clan_badge) ? ClanBadgeRef.fromJSON(object.clan_badge) : undefined,
+      profile_clan_badges: globalThis.Array.isArray(object?.profile_clan_badges)
+        ? object.profile_clan_badges.map((e: any) => ClanBadgeRef.fromJSON(e))
+        : [],
+    };
+  },
+
+  toJSON(message: UserDecorationUpdatedEvent): unknown {
+    const obj: any = {};
+    if (message.user_id !== "0") {
+      obj.user_id = message.user_id;
+    }
+    if (message.frame !== 0) {
+      obj.frame = Math.round(message.frame);
+    }
+    if (message.pro_plan !== false) {
+      obj.pro_plan = message.pro_plan;
+    }
+    if (message.show_pro_badge !== undefined) {
+      obj.show_pro_badge = message.show_pro_badge;
+    }
+    if (message.clan_badge !== undefined) {
+      obj.clan_badge = ClanBadgeRef.toJSON(message.clan_badge);
+    }
+    if (message.profile_clan_badges?.length) {
+      obj.profile_clan_badges = message.profile_clan_badges.map((e) => ClanBadgeRef.toJSON(e));
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<UserDecorationUpdatedEvent>, I>>(base?: I): UserDecorationUpdatedEvent {
+    return UserDecorationUpdatedEvent.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<UserDecorationUpdatedEvent>, I>>(object: I): UserDecorationUpdatedEvent {
+    const message = createBaseUserDecorationUpdatedEvent();
+    message.user_id = object.user_id ?? "0";
+    message.frame = object.frame ?? 0;
+    message.pro_plan = object.pro_plan ?? false;
+    message.show_pro_badge = object.show_pro_badge ?? undefined;
+    message.clan_badge = (object.clan_badge !== undefined && object.clan_badge !== null)
+      ? ClanBadgeRef.fromPartial(object.clan_badge)
+      : undefined;
+    message.profile_clan_badges = object.profile_clan_badges?.map((e) => ClanBadgeRef.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseOfflineConsumeEvent(): OfflineConsumeEvent {
+  return { event_type: "", data: new Uint8Array(0), created_at: "0" };
+}
+
+export const OfflineConsumeEvent = {
+  encode(message: OfflineConsumeEvent, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
+    if (message.event_type !== "") {
+      writer.uint32(10).string(message.event_type);
+    }
+    if (message.data.length !== 0) {
+      writer.uint32(18).bytes(message.data);
+    }
+    if (message.created_at !== "0") {
+      writer.uint32(24).int64(message.created_at);
+    }
+    return writer;
+  },
+
+  decode(input: _m0.Reader | Uint8Array, length?: number): OfflineConsumeEvent {
+    const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseOfflineConsumeEvent();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1:
+          if (tag !== 10) {
+            break;
+          }
+
+          message.event_type = reader.string();
+          continue;
+        case 2:
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = reader.bytes();
+          continue;
+        case 3:
+          if (tag !== 24) {
+            break;
+          }
+
+          message.created_at = longToString(reader.int64() as Long);
+          continue;
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skipType(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): OfflineConsumeEvent {
+    return {
+      event_type: isSet(object.event_type) ? globalThis.String(object.event_type) : "",
+      data: isSet(object.data) ? bytesFromBase64(object.data) : new Uint8Array(0),
+      created_at: isSet(object.created_at) ? globalThis.String(object.created_at) : "0",
+    };
+  },
+
+  toJSON(message: OfflineConsumeEvent): unknown {
+    const obj: any = {};
+    if (message.event_type !== "") {
+      obj.event_type = message.event_type;
+    }
+    if (message.data.length !== 0) {
+      obj.data = base64FromBytes(message.data);
+    }
+    if (message.created_at !== "0") {
+      obj.created_at = message.created_at;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<OfflineConsumeEvent>, I>>(base?: I): OfflineConsumeEvent {
+    return OfflineConsumeEvent.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<OfflineConsumeEvent>, I>>(object: I): OfflineConsumeEvent {
+    const message = createBaseOfflineConsumeEvent();
+    message.event_type = object.event_type ?? "";
+    message.data = object.data ?? new Uint8Array(0);
+    message.created_at = object.created_at ?? "0";
     return message;
   },
 };
