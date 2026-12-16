@@ -4261,11 +4261,6 @@ export interface ApiUpdateClanBadgesRequest {
   badges: ApiClanBadge[];
 }
 
-export interface ApiUpdateMyClanBadgesRequest {
-  clan_badge?: ApiClanBadgeRef;
-  profile_clan_badges: ApiClanBadgeRef[];
-}
-
 export interface ClanBadgesUpdatedEvent {
   clan_id: string;
   badges: ApiClanBadge[];

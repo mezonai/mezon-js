@@ -99,10 +99,10 @@ import {
   ApiReviewVoiceJoinResponse,
   ApiUserDecoration,
   ApiUserDecorationList,
+  ApiClanBadgeRef,
   ApiClanBadgeSet,
   ApiClanBadgeSetList,
   ApiUpdateClanBadgesRequest,
-  ApiUpdateMyClanBadgesRequest,
   ApiGenerateClanWebhookRequest,
   ApiGenerateClanWebhookResponse,
   ApiGenerateMeetTokenExternalResponse,
@@ -482,7 +482,6 @@ enum ApiNameEnum {
   UpdateQuickReactionSetting,
   ListClanBadges,
   UpdateClanBadges,
-  UpdateMyClanBadges,
 }
 
 export interface MezonTransportHandlers {
@@ -4005,6 +4004,8 @@ export class MezonTransport {
   updateUserDecoration(
     frame: number,
     showProBadge?: boolean,
+    clanBadge?: ApiClanBadgeRef | null,
+    profileClanBadges?: ApiClanBadgeRef[],
     options = {}
   ): Promise<ApiUserDecoration> {
     const urlPath = "/mezon.api.Mezon/UpdateUserDecoration";
@@ -4012,6 +4013,9 @@ export class MezonTransport {
       tsproto.UpdateUserDecorationRequest.fromPartial({
         frame,
         show_pro_badge: showProBadge,
+        clan_badge:
+          clanBadge === null ? { clan_id: "0", badge_id: "0" } : clanBadge,
+        profile_clan_badges: profileClanBadges && { refs: profileClanBadges },
       })
     );
     const encodedBody = bodyWriter.finish();
@@ -4099,48 +4103,6 @@ export class MezonTransport {
         return tsproto.ClanBadgeSet.decode(
           response.message
         ) as ApiClanBadgeSet;
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(
-          () => reject(new Error("Request timed out.")),
-          this.timeoutMs
-        )
-      ),
-    ]);
-  }
-
-  updateMyClanBadges(
-    body: ApiUpdateMyClanBadgesRequest,
-    options = {}
-  ): Promise<ApiUserDecoration> {
-    const urlPath = "/mezon.api.Mezon/UpdateMyClanBadges";
-    const bodyWriter = tsproto.UpdateMyClanBadgesRequest.encode(
-      tsproto.UpdateMyClanBadgesRequest.fromPartial({
-        clan_badge: body.clan_badge
-          ? {
-              clan_id: body.clan_badge.clan_id,
-              badge_id: body.clan_badge.badge_id,
-            }
-          : undefined,
-        profile_clan_badges: (body.profile_clan_badges ?? []).map((ref) => ({
-          clan_id: ref.clan_id,
-          badge_id: ref.badge_id,
-        })),
-      })
-    );
-    const encodedBody = bodyWriter.finish();
-
-    const fetchOptions = buildFetchOptions("POST", options, "");
-    fetchOptions.body = encodedBody;
-
-    return Promise.race([
-      this.send({ urlPath, fetchOptions }).then(async (response) => {
-        if (response.code != 0) {
-          throw response;
-        }
-        return tsproto.UserDecoration.decode(
-          response.message
-        ) as ApiUserDecoration;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

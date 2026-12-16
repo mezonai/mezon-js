@@ -87,10 +87,10 @@ import {
   ApiUserDecoration,
   ApiUserDecorationList,
   UserDecorationUpdatedEvent,
+  ApiClanBadgeRef,
   ApiClanBadgeSet,
   ApiClanBadgeSetList,
   ApiUpdateClanBadgesRequest,
-  ApiUpdateMyClanBadgesRequest,
   ClanBadgesUpdatedEvent,
   ApiPinMessageRequest,
   ApiPinMessagesList,
@@ -3792,7 +3792,9 @@ export class Client {
   async updateUserDecoration(
     session: ApiSession,
     frame: number,
-    showProBadge?: boolean
+    showProBadge?: boolean,
+    clanBadge?: ApiClanBadgeRef | null,
+    profileClanBadges?: ApiClanBadgeRef[]
   ): Promise<ApiUserDecoration> {
     if (
       this.autoFallbackHttp &&
@@ -3801,7 +3803,12 @@ export class Client {
       await this.transport.setFallbackSession(session);
     }
 
-    return this.transport.updateUserDecoration(frame, showProBadge);
+    return this.transport.updateUserDecoration(
+      frame,
+      showProBadge,
+      clanBadge,
+      profileClanBadges
+    );
   }
 
   async listClanBadges(
@@ -3830,20 +3837,6 @@ export class Client {
     }
 
     return this.transport.updateClanBadges(request);
-  }
-
-  async updateMyClanBadges(
-    session: ApiSession,
-    request: ApiUpdateMyClanBadgesRequest
-  ): Promise<ApiUserDecoration> {
-    if (
-      this.autoFallbackHttp &&
-      this._connectionState !== ConnectionState.CONNECTED
-    ) {
-      await this.transport.setFallbackSession(session);
-    }
-
-    return this.transport.updateMyClanBadges(request);
   }
 
   /** */

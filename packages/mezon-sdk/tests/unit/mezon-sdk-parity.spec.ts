@@ -82,7 +82,6 @@ describe("mezon-sdk protocol parity and CDN signature", () => {
     expect(ApiNameEnum.UpdateQuickReactionSetting).toBe(230);
     expect(ApiNameEnum.ListClanBadges).toBe(231);
     expect(ApiNameEnum.UpdateClanBadges).toBe(232);
-    expect(ApiNameEnum.UpdateMyClanBadges).toBe(233);
   });
 
   it("keeps generated protobuf copies identical to mezon-js-protobuf", () => {
