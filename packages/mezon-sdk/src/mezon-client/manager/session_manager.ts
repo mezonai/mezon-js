@@ -1,5 +1,6 @@
 import { MezonApi } from "../../api";
 import { Session } from "../../session";
+import { assertNoApiUrlDowngrade } from "../../utils/helper";
 
 export class SessionManager {
   private session: Session | undefined;
@@ -16,6 +17,7 @@ export class SessionManager {
           token: apiKey,
         },
       });
+      assertNoApiUrlDowngrade(this.apiClient.basePath, apiSession.api_url);
       this.session = new Session(apiSession);
       return this.session;
     } catch (error) {
@@ -32,6 +34,7 @@ export class SessionManager {
           token: apiKey,
         },
       });
+      assertNoApiUrlDowngrade(this.apiClient.basePath, apiSession.api_url);
       if (this.session) {
         this.session.update(
           apiSession.token!,

@@ -296,6 +296,8 @@ export interface UserProfileUpdatedEvent {
   encrypt_private_key: string;
   // profile banner url
   banner?: string;
+  // Pro avatar frame, present only when it changed
+  frame?: number;
 }
 
 /** An acknowledgement received in response to sending a message on a chat channel. */
@@ -4211,6 +4213,64 @@ export interface VoiceJoinReviewedEvent {
   url: string;
 }
 
+export interface ApiClanBadgeRef {
+  clan_id: string;
+  badge_id: string;
+}
+
+export interface ApiUserDecoration {
+  user_id?: string;
+  frame?: number;
+  pro_plan?: boolean;
+  show_pro_badge?: boolean;
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges?: ApiClanBadgeRef[];
+}
+
+export interface ApiUserDecorationList {
+  decorations?: ApiUserDecoration[];
+}
+
+export interface UserDecorationUpdatedEvent {
+  user_id: string;
+  frame: number;
+  pro_plan: boolean;
+  show_pro_badge?: boolean;
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges: ApiClanBadgeRef[];
+}
+
+export interface ApiClanBadge {
+  id: string;
+  name: string;
+  icon: number;
+  color: number;
+}
+
+export interface ApiClanBadgeSet {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
+export interface ApiClanBadgeSetList {
+  sets: ApiClanBadgeSet[];
+}
+
+export interface ApiUpdateClanBadgesRequest {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
+export interface ApiUpdateMyClanBadgesRequest {
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges: ApiClanBadgeRef[];
+}
+
+export interface ClanBadgesUpdatedEvent {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
 /** A user's session used to authenticate messages. */
 export interface ApiSession {
   //True if the corresponding account was just created, false otherwise.
@@ -4443,6 +4503,8 @@ export interface ApiUpdateAccountRequest {
   //The timezone set by the user.
   timezone?: string;
   pro_plan?: boolean;
+  // Pro avatar frame: -1 hides it, 0 sets automatic, n is entry n of the client frame catalog
+  frame?: number;
 }
 
 /**  */
@@ -4570,6 +4632,8 @@ export interface ApiUser {
   banner?: string;
   // Mezon Pro subscriber
   pro_plan?: boolean;
+  // Pro avatar frame: -1 hidden, 0 automatic, n is entry n of the client frame catalog
+  frame?: number;
 }
 
 /**  */

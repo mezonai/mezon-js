@@ -433,3 +433,32 @@ describe("MezonNetworkAdapter send", () => {
     );
   });
 });
+
+describe("MezonNetworkAdapter TLS options", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  function connectOptions(host: string) {
+    const spy = jest
+      .spyOn(tls, "connect")
+      .mockReturnValueOnce(new FakeSocket() as unknown as tls.TLSSocket);
+    new MezonNetworkAdapter().connect(host, "443", false, "token");
+    return spy.mock.calls[0][0] as tls.ConnectionOptions;
+  }
+
+  it("verifies the server certificate and sends SNI for a host name", () => {
+    expect(connectOptions("mezon.test")).toEqual({
+      host: "mezon.test",
+      port: 443,
+      servername: "mezon.test",
+      rejectUnauthorized: true,
+    });
+  });
+
+  it("verifies the server certificate without SNI for an IP address", () => {
+    for (const host of ["127.0.0.1", "::1"]) {
+      const options = connectOptions(host);
+      expect(options.rejectUnauthorized).toBe(true);
+      expect(options).not.toHaveProperty("servername");
+    }
+  });
+});

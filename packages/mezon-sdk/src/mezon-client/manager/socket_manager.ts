@@ -31,6 +31,7 @@ export class SocketManager {
   private socket: MezonTransport;
   private isHardDisconnect: boolean | undefined;
   private isRetrying = false;
+  private retryTimer?: ReturnType<typeof setTimeout>;
   private eventsBound = false;
   constructor(
     private apiClient: MezonApi,
@@ -86,7 +87,15 @@ export class SocketManager {
 
   closeSocket() {
     this.isHardDisconnect = true;
+    this.clearRetryTimer();
     this.socket.close();
+  }
+
+  private clearRetryTimer() {
+    if (this.retryTimer !== undefined) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
   }
 
   isOpen(): boolean {
@@ -230,12 +239,17 @@ export class SocketManager {
   }
 
   async retriesConnect(): Promise<void> {
+    if (this.isHardDisconnect || this.isRetrying || this.retryTimer !== undefined) {
+      return;
+    }
+
     let retryInterval = 5000;
     const maxRetryInterval = 60000;
 
     console.log("[mezon-sdk] Reconnecting...");
 
     const retry = async () => {
+      this.retryTimer = undefined;
       if (this.isRetrying || this.isHardDisconnect) return;
       this.isRetrying = true;
 
@@ -248,14 +262,15 @@ export class SocketManager {
       } catch (e) {
         console.log("[mezon-sdk] Connection failed!", e);
         this.isRetrying = false;
+        if (this.isHardDisconnect) return;
         retryInterval = Math.min(retryInterval * 2, maxRetryInterval);
         console.log(`[mezon-sdk] Retrying in ${retryInterval / 1000} seconds...`);
 
-        setTimeout(retry, retryInterval);
+        this.retryTimer = setTimeout(retry, retryInterval);
       }
     };
 
-    setTimeout(retry, retryInterval);
+    this.retryTimer = setTimeout(retry, retryInterval);
   }
 
   private isMustJoinChannelError(error: any): boolean {

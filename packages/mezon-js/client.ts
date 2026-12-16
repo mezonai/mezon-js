@@ -84,6 +84,14 @@ import {
   ApiReviewVoiceJoinResponse,
   VoiceJoinWaitingEvent,
   VoiceJoinReviewedEvent,
+  ApiUserDecoration,
+  ApiUserDecorationList,
+  UserDecorationUpdatedEvent,
+  ApiClanBadgeSet,
+  ApiClanBadgeSetList,
+  ApiUpdateClanBadgesRequest,
+  ApiUpdateMyClanBadgesRequest,
+  ClanBadgesUpdatedEvent,
   ApiPinMessageRequest,
   ApiPinMessagesList,
   ApiDeleteChannelDescRequest,
@@ -748,6 +756,14 @@ export class Client {
               this.onvoicejoinreviewed(
                 <VoiceJoinReviewedEvent>message.voice_join_reviewed_event
               );
+            } else if (message.user_decoration_updated_event) {
+              this.onuserdecorationupdated(
+                <UserDecorationUpdatedEvent>message.user_decoration_updated_event
+              );
+            } else if (message.clan_badges_updated_event) {
+              this.onclanbadgesupdated(
+                <ClanBadgesUpdatedEvent>message.clan_badges_updated_event
+              );
             } else if (message.pong) {
               if (this.verbose && typeof console !== "undefined") {
                 console.log("Pong message received: %o", message);
@@ -1347,6 +1363,20 @@ export class Client {
   onvoicejoinreviewed(voice_join_reviewed_event: VoiceJoinReviewedEvent) {
     if (this.verbose && typeof console !== "undefined") {
       console.log(voice_join_reviewed_event);
+    }
+  }
+
+  onuserdecorationupdated(
+    user_decoration_updated_event: UserDecorationUpdatedEvent
+  ) {
+    if (this.verbose && typeof console !== "undefined") {
+      console.log(user_decoration_updated_event);
+    }
+  }
+
+  onclanbadgesupdated(set: ClanBadgesUpdatedEvent) {
+    if (this.verbose && typeof console !== "undefined") {
+      console.log(set);
     }
   }
 
@@ -2510,6 +2540,7 @@ export class Client {
               join_time_seconds: gu.user!.join_time_seconds,
               banner: gu.user!.banner,
               pro_plan: gu.user!.pro_plan,
+              frame: gu.user!.frame,
             },
             role_id: gu!.role_id,
             clan_nick: gu!.clan_nick,
@@ -3741,6 +3772,78 @@ export class Client {
     }
 
     return this.transport.reviewVoiceJoin(request);
+  }
+
+  async listUserDecorations(
+    session: ApiSession,
+    userIds: string[],
+    clanId?: string
+  ): Promise<ApiUserDecorationList> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.listUserDecorations(userIds, clanId);
+  }
+
+  async updateUserDecoration(
+    session: ApiSession,
+    frame: number,
+    showProBadge?: boolean
+  ): Promise<ApiUserDecoration> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateUserDecoration(frame, showProBadge);
+  }
+
+  async listClanBadges(
+    session: ApiSession,
+    clanIds: string[]
+  ): Promise<ApiClanBadgeSetList> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.listClanBadges(clanIds);
+  }
+
+  async updateClanBadges(
+    session: ApiSession,
+    request: ApiUpdateClanBadgesRequest
+  ): Promise<ApiClanBadgeSet> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateClanBadges(request);
+  }
+
+  async updateMyClanBadges(
+    session: ApiSession,
+    request: ApiUpdateMyClanBadgesRequest
+  ): Promise<ApiUserDecoration> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateMyClanBadges(request);
   }
 
   /** */
