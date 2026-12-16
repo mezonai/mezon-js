@@ -478,6 +478,8 @@ enum ApiNameEnum {
   ListUserDecorations,
   UpdateUserDecoration,
   UpdateThreadPrivate,
+  GetQuickReactionSetting,
+  UpdateQuickReactionSetting,
   ListClanBadges,
   UpdateClanBadges,
   UpdateMyClanBadges,

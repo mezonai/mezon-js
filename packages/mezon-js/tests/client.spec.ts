@@ -852,12 +852,14 @@ describe("mezon-js clan badge API", () => {
     jest.restoreAllMocks();
   });
 
-  it("maps UpdateThreadPrivate to 228, ListClanBadges to 229, UpdateClanBadges to 230, and UpdateMyClanBadges to 231", () => {
+  it("maps UpdateThreadPrivate to 228, quick reaction to 229-230, and clan badges to 231-233", () => {
     const transport = new MezonTransport("defaultkey", 5000, "http://127.0.0.1:7350");
     expect(transport.getApiFromPath("UpdateThreadPrivate")).toBe(228);
-    expect(transport.getApiFromPath("ListClanBadges")).toBe(229);
-    expect(transport.getApiFromPath("UpdateClanBadges")).toBe(230);
-    expect(transport.getApiFromPath("UpdateMyClanBadges")).toBe(231);
+    expect(transport.getApiFromPath("GetQuickReactionSetting")).toBe(229);
+    expect(transport.getApiFromPath("UpdateQuickReactionSetting")).toBe(230);
+    expect(transport.getApiFromPath("ListClanBadges")).toBe(231);
+    expect(transport.getApiFromPath("UpdateClanBadges")).toBe(232);
+    expect(transport.getApiFromPath("UpdateMyClanBadges")).toBe(233);
   });
 
   it("encodes request body and decodes response for listClanBadges", async () => {
