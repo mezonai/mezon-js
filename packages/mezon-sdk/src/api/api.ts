@@ -4580,7 +4580,7 @@ export interface UserDecoration {
   show_pro_badge:
     | boolean
     | undefined;
-  /** Clan badge shown next to the name in messages, in place of the Pro badge (unset = none). Show it only when ListClanBadges returns it. */
+  /** Clan badge shown next to the name (unset = none). Never set together with show_pro_badge. Show it only when ListClanBadges returns it, and nothing in its place otherwise. */
   clan_badge:
     | ClanBadgeRef
     | undefined;
@@ -4599,10 +4599,20 @@ export interface UserDecorationList {
   decorations: UserDecoration[];
 }
 
-/** Set the caller's avatar frame (-1..1000; a value above 0 needs Pro). */
+/** Set the caller's avatar frame and the badges the caller wears: everything in the request is saved, or nothing. The caller must be a member of every clan named here, and that clan must have Pro and own the badge. */
 export interface UpdateUserDecorationRequest {
+  /** -1..1000; a value above 0 needs Pro, unless it is the stored one. */
   frame: number;
-  show_pro_badge: boolean | undefined;
+  /** Pro badge next to the name (unset = keep). True takes the clan badge off and is refused together with one. */
+  show_pro_badge:
+    | boolean
+    | undefined;
+  /** Clan badge next to the name (unset = keep, zero ids = take it off). Choosing one turns show_pro_badge off. */
+  clan_badge:
+    | ClanBadgeRef
+    | undefined;
+  /** Clan badges shown on the short profile, in display order (unset = keep, at most 5). */
+  profile_clan_badges: ClanBadgeRefList | undefined;
 }
 
 /** Toggle the privacy of a thread. */
@@ -4659,14 +4669,9 @@ export interface UpdateClanBadgesRequest {
   badges: ClanBadge[];
 }
 
-/** Replace the clan badges the caller wears. The caller must be a member of every clan, the clan must have Pro and own the badge. */
-export interface UpdateMyClanBadgesRequest {
-  /** Badge shown next to the name in messages (unset = none). */
-  clan_badge:
-    | ClanBadgeRef
-    | undefined;
-  /** Badges shown on the short profile, in display order (at most 5). */
-  profile_clan_badges: ClanBadgeRef[];
+/** A list of worn clan badges that can be left out of a request: unset keeps the stored list, empty removes it. */
+export interface ClanBadgeRefList {
+  refs: ClanBadgeRef[];
 }
 
 /** The caller's quick reaction preference: body of Get/UpdateQuickReactionSetting and of the realtime sync event. */
@@ -49553,7 +49558,7 @@ export const UserDecorationList = {
 };
 
 function createBaseUpdateUserDecorationRequest(): UpdateUserDecorationRequest {
-  return { frame: 0, show_pro_badge: undefined };
+  return { frame: 0, show_pro_badge: undefined, clan_badge: undefined, profile_clan_badges: undefined };
 }
 
 export const UpdateUserDecorationRequest = {
@@ -49563,6 +49568,12 @@ export const UpdateUserDecorationRequest = {
     }
     if (message.show_pro_badge !== undefined) {
       BoolValue.encode({ value: message.show_pro_badge! }, writer.uint32(18).fork()).ldelim();
+    }
+    if (message.clan_badge !== undefined) {
+      ClanBadgeRef.encode(message.clan_badge, writer.uint32(26).fork()).ldelim();
+    }
+    if (message.profile_clan_badges !== undefined) {
+      ClanBadgeRefList.encode(message.profile_clan_badges, writer.uint32(34).fork()).ldelim();
     }
     return writer;
   },
@@ -49588,6 +49599,20 @@ export const UpdateUserDecorationRequest = {
 
           message.show_pro_badge = BoolValue.decode(reader, reader.uint32()).value;
           continue;
+        case 3:
+          if (tag !== 26) {
+            break;
+          }
+
+          message.clan_badge = ClanBadgeRef.decode(reader, reader.uint32());
+          continue;
+        case 4:
+          if (tag !== 34) {
+            break;
+          }
+
+          message.profile_clan_badges = ClanBadgeRefList.decode(reader, reader.uint32());
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -49601,6 +49626,10 @@ export const UpdateUserDecorationRequest = {
     return {
       frame: isSet(object.frame) ? globalThis.Number(object.frame) : 0,
       show_pro_badge: isSet(object.show_pro_badge) ? Boolean(object.show_pro_badge) : undefined,
+      clan_badge: isSet(object.clan_badge) ? ClanBadgeRef.fromJSON(object.clan_badge) : undefined,
+      profile_clan_badges: isSet(object.profile_clan_badges)
+        ? ClanBadgeRefList.fromJSON(object.profile_clan_badges)
+        : undefined,
     };
   },
 
@@ -49612,6 +49641,12 @@ export const UpdateUserDecorationRequest = {
     if (message.show_pro_badge !== undefined) {
       obj.show_pro_badge = message.show_pro_badge;
     }
+    if (message.clan_badge !== undefined) {
+      obj.clan_badge = ClanBadgeRef.toJSON(message.clan_badge);
+    }
+    if (message.profile_clan_badges !== undefined) {
+      obj.profile_clan_badges = ClanBadgeRefList.toJSON(message.profile_clan_badges);
+    }
     return obj;
   },
 
@@ -49622,6 +49657,12 @@ export const UpdateUserDecorationRequest = {
     const message = createBaseUpdateUserDecorationRequest();
     message.frame = object.frame ?? 0;
     message.show_pro_badge = object.show_pro_badge ?? undefined;
+    message.clan_badge = (object.clan_badge !== undefined && object.clan_badge !== null)
+      ? ClanBadgeRef.fromPartial(object.clan_badge)
+      : undefined;
+    message.profile_clan_badges = (object.profile_clan_badges !== undefined && object.profile_clan_badges !== null)
+      ? ClanBadgeRefList.fromPartial(object.profile_clan_badges)
+      : undefined;
     return message;
   },
 };
@@ -50186,25 +50227,22 @@ export const UpdateClanBadgesRequest = {
   },
 };
 
-function createBaseUpdateMyClanBadgesRequest(): UpdateMyClanBadgesRequest {
-  return { clan_badge: undefined, profile_clan_badges: [] };
+function createBaseClanBadgeRefList(): ClanBadgeRefList {
+  return { refs: [] };
 }
 
-export const UpdateMyClanBadgesRequest = {
-  encode(message: UpdateMyClanBadgesRequest, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
-    if (message.clan_badge !== undefined) {
-      ClanBadgeRef.encode(message.clan_badge, writer.uint32(10).fork()).ldelim();
-    }
-    for (const v of message.profile_clan_badges) {
-      ClanBadgeRef.encode(v!, writer.uint32(18).fork()).ldelim();
+export const ClanBadgeRefList = {
+  encode(message: ClanBadgeRefList, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
+    for (const v of message.refs) {
+      ClanBadgeRef.encode(v!, writer.uint32(10).fork()).ldelim();
     }
     return writer;
   },
 
-  decode(input: _m0.Reader | Uint8Array, length?: number): UpdateMyClanBadgesRequest {
+  decode(input: _m0.Reader | Uint8Array, length?: number): ClanBadgeRefList {
     const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
     let end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseUpdateMyClanBadgesRequest();
+    const message = createBaseClanBadgeRefList();
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
@@ -50213,14 +50251,7 @@ export const UpdateMyClanBadgesRequest = {
             break;
           }
 
-          message.clan_badge = ClanBadgeRef.decode(reader, reader.uint32());
-          continue;
-        case 2:
-          if (tag !== 18) {
-            break;
-          }
-
-          message.profile_clan_badges.push(ClanBadgeRef.decode(reader, reader.uint32()));
+          message.refs.push(ClanBadgeRef.decode(reader, reader.uint32()));
           continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
@@ -50231,35 +50262,26 @@ export const UpdateMyClanBadgesRequest = {
     return message;
   },
 
-  fromJSON(object: any): UpdateMyClanBadgesRequest {
+  fromJSON(object: any): ClanBadgeRefList {
     return {
-      clan_badge: isSet(object.clan_badge) ? ClanBadgeRef.fromJSON(object.clan_badge) : undefined,
-      profile_clan_badges: globalThis.Array.isArray(object?.profile_clan_badges)
-        ? object.profile_clan_badges.map((e: any) => ClanBadgeRef.fromJSON(e))
-        : [],
+      refs: globalThis.Array.isArray(object?.refs) ? object.refs.map((e: any) => ClanBadgeRef.fromJSON(e)) : [],
     };
   },
 
-  toJSON(message: UpdateMyClanBadgesRequest): unknown {
+  toJSON(message: ClanBadgeRefList): unknown {
     const obj: any = {};
-    if (message.clan_badge !== undefined) {
-      obj.clan_badge = ClanBadgeRef.toJSON(message.clan_badge);
-    }
-    if (message.profile_clan_badges?.length) {
-      obj.profile_clan_badges = message.profile_clan_badges.map((e) => ClanBadgeRef.toJSON(e));
+    if (message.refs?.length) {
+      obj.refs = message.refs.map((e) => ClanBadgeRef.toJSON(e));
     }
     return obj;
   },
 
-  create<I extends Exact<DeepPartial<UpdateMyClanBadgesRequest>, I>>(base?: I): UpdateMyClanBadgesRequest {
-    return UpdateMyClanBadgesRequest.fromPartial(base ?? ({} as any));
+  create<I extends Exact<DeepPartial<ClanBadgeRefList>, I>>(base?: I): ClanBadgeRefList {
+    return ClanBadgeRefList.fromPartial(base ?? ({} as any));
   },
-  fromPartial<I extends Exact<DeepPartial<UpdateMyClanBadgesRequest>, I>>(object: I): UpdateMyClanBadgesRequest {
-    const message = createBaseUpdateMyClanBadgesRequest();
-    message.clan_badge = (object.clan_badge !== undefined && object.clan_badge !== null)
-      ? ClanBadgeRef.fromPartial(object.clan_badge)
-      : undefined;
-    message.profile_clan_badges = object.profile_clan_badges?.map((e) => ClanBadgeRef.fromPartial(e)) || [];
+  fromPartial<I extends Exact<DeepPartial<ClanBadgeRefList>, I>>(object: I): ClanBadgeRefList {
+    const message = createBaseClanBadgeRefList();
+    message.refs = object.refs?.map((e) => ClanBadgeRef.fromPartial(e)) || [];
     return message;
   },
 };
