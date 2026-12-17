@@ -268,7 +268,7 @@ export class LightClient {
    * to perform actions before or after the refresh logic.
    */
   onRefreshSession(session: ApiSession): void {
-    console.log(`Token refresh occurred. Token: ${session.token}`);
+    void session;
   }
 
   /**

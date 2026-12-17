@@ -4266,6 +4266,22 @@ export interface ClanBadgesUpdatedEvent {
   badges: ApiClanBadge[];
 }
 
+/** The current user's quick reaction preference. */
+export interface ApiQuickReactionSetting {
+  /** Undefined when the user has never saved a preference: keep the local value, do not treat it as off. */
+  enabled?: boolean;
+  /** "0" for the default heart. */
+  emoji_id: string;
+  emoji_shortname: string;
+}
+
+/** Replaces the whole preference. Leave emoji_id out for the default heart. */
+export interface ApiUpdateQuickReactionSettingRequest {
+  enabled: boolean;
+  emoji_id?: string;
+  emoji_shortname?: string;
+}
+
 /** A user's session used to authenticate messages. */
 export interface ApiSession {
   //True if the corresponding account was just created, false otherwise.

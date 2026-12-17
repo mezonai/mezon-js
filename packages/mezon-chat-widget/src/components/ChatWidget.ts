@@ -18,6 +18,8 @@ export class ChatWidget {
    private onLoginRequest: (() => void) | null = null;
    private onClose: (() => void) | null = null;
    private iconHeader: string = headerIconSvg;
+   private chatService: ChatService | null = null;
+   private destroyed: boolean = false;
 
    constructor(
       config: MezonLightChatConfig,
@@ -49,6 +51,7 @@ export class ChatWidget {
    private async restoreSession(session: any): Promise<void> {
       try {
          const { LightClient } = await import('mezon-light-sdk');
+         if (this.destroyed) return;
          const defaultServerKey = 'HTTP3m3zonPr0dkey:';
 
          const client = LightClient.initClient({
@@ -60,17 +63,21 @@ export class ChatWidget {
          });
 
          const isExpired = await client.isSessionExpired();
+         if (this.destroyed) return;
          if (isExpired) {
             const refreshExpired = await client.isRefreshSessionExpired();
+            if (this.destroyed) return;
             if (refreshExpired) {
                throw new Error('Refresh token also expired');
             }
             await client.refreshSession();
+            if (this.destroyed) return;
 
             if (this.config.saveSession) {
                const { StorageService } = await import(
                   '../services/StorageService'
                );
+               if (this.destroyed) return;
                const storage = new StorageService();
                storage.save({
                   ...client.session,
@@ -81,14 +88,17 @@ export class ChatWidget {
             }
          }
 
-         this.handleLoginSuccess(client, {
+         if (this.destroyed) return;
+         await this.handleLoginSuccess(client, {
             user_id: session.user_id,
             username: session.username,
             name: session.name,
          });
       } catch (error) {
+         if (this.destroyed) return;
          console.error('Failed to restore session:', error);
          const { StorageService } = await import('../services/StorageService');
+         if (this.destroyed) return;
          new StorageService().clear();
          this.showLoginView();
       }
@@ -179,11 +189,14 @@ export class ChatWidget {
       client: LightClient,
       user: UserInfo,
    ): Promise<void> {
+      if (this.destroyed) return;
+
       this.mezonClient = client;
       this.isAuthenticated = true;
 
       if (this.config.saveSession) {
          const { StorageService } = await import('../services/StorageService');
+         if (this.destroyed) return;
          const storage = new StorageService();
          storage.save({
             ...client.session,
@@ -215,6 +228,7 @@ export class ChatWidget {
       this.inputArea.style.display = 'flex';
 
       await this.initializeChatService(client);
+      if (this.destroyed) return;
 
       if (this.config.peerId) {
          await this.autoStartDM(this.config.peerId);
@@ -222,14 +236,16 @@ export class ChatWidget {
    }
 
    private async autoStartDM(peerId: string): Promise<void> {
+      if (this.destroyed) return;
       try {
-         const chatService = (this as any).chatService;
+         const chatService = this.chatService;
          if (!chatService) {
             console.warn('Chat service not initialized yet');
             return;
          }
 
          await chatService.startDM(peerId);
+         if (this.destroyed) return;
 
          this.addMessage({
             id: Date.now().toString(),
@@ -242,6 +258,7 @@ export class ChatWidget {
             this.open();
          }
       } catch (error) {
+         if (this.destroyed) return;
          console.error('Failed to auto-start DM:', error);
          this.addMessage({
             id: Date.now().toString(),
@@ -253,12 +270,22 @@ export class ChatWidget {
    }
 
    private async initializeChatService(client: LightClient): Promise<void> {
+      if (this.destroyed) return;
+      if (this.chatService) {
+         this.chatService.disconnect();
+         this.chatService = null;
+      }
+      const chatService = new ChatService(client);
+      this.chatService = chatService;
       try {
-         const chatService = new ChatService(client);
-
          await chatService.connect();
+         if (this.destroyed || this.chatService !== chatService) {
+            chatService.disconnect();
+            return;
+         }
 
          chatService.onMessage((msg) => {
+            if (this.destroyed) return;
             if (msg.sender_id !== client.userId) {
                this.addMessage({
                   id: msg.id,
@@ -270,15 +297,20 @@ export class ChatWidget {
          });
 
          chatService.onError((error) => {
+            if (this.destroyed) return;
             console.error('Chat service error:', error);
             if (this.config.onError) {
                this.config.onError(error);
             }
          });
-
-         (this as any).chatService = chatService;
-
       } catch (error) {
+         if (this.chatService === chatService) {
+            this.chatService = null;
+         }
+         if (this.destroyed) {
+            chatService.disconnect();
+            return;
+         }
          if (this.config.onError) {
             this.config.onError(error as Error);
          }
@@ -319,7 +351,7 @@ export class ChatWidget {
          this.config.onMessage({ content: text, sender: 'user' });
       }
 
-      const chatService = (this as any).chatService;
+      const chatService = this.chatService;
       if (chatService) {
          try {
             if (!chatService.getCurrentChannelId()) {
@@ -373,6 +405,13 @@ export class ChatWidget {
    }
 
    public destroy(): void {
+      this.destroyed = true;
+      this.chatService?.disconnect();
+      this.chatService = null;
+      this.mezonClient = null;
+      this.isAuthenticated = false;
+      this.loginView?.destroy();
+      this.loginView = null;
       this.container.remove();
    }
 }

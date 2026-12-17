@@ -103,6 +103,8 @@ import {
   ApiClanBadgeSet,
   ApiClanBadgeSetList,
   ApiUpdateClanBadgesRequest,
+  ApiQuickReactionSetting,
+  ApiUpdateQuickReactionSettingRequest,
   ApiGenerateClanWebhookRequest,
   ApiGenerateClanWebhookResponse,
   ApiGenerateMeetTokenExternalResponse,
@@ -4103,6 +4105,63 @@ export class MezonTransport {
         return tsproto.ClanBadgeSet.decode(
           response.message
         ) as ApiClanBadgeSet;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  getQuickReactionSetting(options = {}): Promise<ApiQuickReactionSetting> {
+    const urlPath = "/mezon.api.Mezon/GetQuickReactionSetting";
+    const fetchOptions = buildFetchOptions("POST", options, "");
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.QuickReactionSetting.decode(
+          response.message
+        ) as ApiQuickReactionSetting;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  updateQuickReactionSetting(
+    body: ApiUpdateQuickReactionSettingRequest,
+    options = {}
+  ): Promise<ApiQuickReactionSetting> {
+    const urlPath = "/mezon.api.Mezon/UpdateQuickReactionSetting";
+    const bodyWriter = tsproto.QuickReactionSetting.encode(
+      tsproto.QuickReactionSetting.fromPartial({
+        enabled: body.enabled,
+        emoji_id: body.emoji_id,
+        emoji_shortname: body.emoji_shortname,
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.QuickReactionSetting.decode(
+          response.message
+        ) as ApiQuickReactionSetting;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

@@ -92,6 +92,8 @@ import {
   ApiClanBadgeSetList,
   ApiUpdateClanBadgesRequest,
   ClanBadgesUpdatedEvent,
+  ApiQuickReactionSetting,
+  ApiUpdateQuickReactionSettingRequest,
   ApiPinMessageRequest,
   ApiPinMessagesList,
   ApiDeleteChannelDescRequest,
@@ -764,6 +766,10 @@ export class Client {
               this.onclanbadgesupdated(
                 <ClanBadgesUpdatedEvent>message.clan_badges_updated_event
               );
+            } else if (message.quick_reaction_setting_event) {
+              this.onquickreactionsettingupdated(
+                <ApiQuickReactionSetting>message.quick_reaction_setting_event
+              );
             } else if (message.pong) {
               if (this.verbose && typeof console !== "undefined") {
                 console.log("Pong message received: %o", message);
@@ -1377,6 +1383,12 @@ export class Client {
   onclanbadgesupdated(set: ClanBadgesUpdatedEvent) {
     if (this.verbose && typeof console !== "undefined") {
       console.log(set);
+    }
+  }
+
+  onquickreactionsettingupdated(setting: ApiQuickReactionSetting) {
+    if (this.verbose && typeof console !== "undefined") {
+      console.log(setting);
     }
   }
 
@@ -3837,6 +3849,33 @@ export class Client {
     }
 
     return this.transport.updateClanBadges(request);
+  }
+
+  async getQuickReactionSetting(
+    session: ApiSession
+  ): Promise<ApiQuickReactionSetting> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.getQuickReactionSetting();
+  }
+
+  async updateQuickReactionSetting(
+    session: ApiSession,
+    request: ApiUpdateQuickReactionSettingRequest
+  ): Promise<ApiQuickReactionSetting> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateQuickReactionSetting(request);
   }
 
   /** */
