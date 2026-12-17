@@ -10,6 +10,7 @@ import type {
   ApiClanDesc,
   ApiCreateEventRequest,
   ApiEventManagement,
+  ApiQuickReactionSetting,
   ApiSession,
   ApiUpdateAccountRequest,
   ApiUserDecoration,
@@ -852,12 +853,12 @@ describe("mezon-js clan badge API", () => {
     jest.restoreAllMocks();
   });
 
-  it("maps UpdateThreadPrivate to 228, ListClanBadges to 229, UpdateClanBadges to 230, and UpdateMyClanBadges to 231", () => {
+  it("maps UpdateThreadPrivate to 228, ListClanBadges to 231, UpdateClanBadges to 232, and UpdateMyClanBadges to 233", () => {
     const transport = new MezonTransport("defaultkey", 5000, "http://127.0.0.1:7350");
     expect(transport.getApiFromPath("UpdateThreadPrivate")).toBe(228);
-    expect(transport.getApiFromPath("ListClanBadges")).toBe(229);
-    expect(transport.getApiFromPath("UpdateClanBadges")).toBe(230);
-    expect(transport.getApiFromPath("UpdateMyClanBadges")).toBe(231);
+    expect(transport.getApiFromPath("ListClanBadges")).toBe(231);
+    expect(transport.getApiFromPath("UpdateClanBadges")).toBe(232);
+    expect(transport.getApiFromPath("UpdateMyClanBadges")).toBe(233);
   });
 
   it("encodes request body and decodes response for listClanBadges", async () => {
@@ -1063,5 +1064,93 @@ describe("mezon-js clan badge API", () => {
     client.verbose = false;
     client.onclanbadgesupdated(set);
     expect(logSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("mezon-js quick reaction setting API", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  const emojiId = "2114000554567929857";
+
+  it("maps GetQuickReactionSetting to 229 and UpdateQuickReactionSetting to 230", () => {
+    const transport = new MezonTransport("defaultkey", 5000, "http://127.0.0.1:7350");
+    expect(transport.getApiFromPath("GetQuickReactionSetting")).toBe(229);
+    expect(transport.getApiFromPath("UpdateQuickReactionSetting")).toBe(230);
+  });
+
+  it("tells a preference that was never saved from one that is turned off", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+
+    setReply(new Uint8Array());
+    expect(await client.getQuickReactionSetting(dummySession)).toEqual({
+      enabled: undefined,
+      emoji_id: "0",
+      emoji_shortname: "",
+    });
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/GetQuickReactionSetting");
+
+    const off: ApiQuickReactionSetting = {
+      enabled: false,
+      emoji_id: emojiId,
+      emoji_shortname: ":wave:",
+    };
+    setReply(tsproto.QuickReactionSetting.encode(off as tsproto.QuickReactionSetting).finish());
+    expect(await client.getQuickReactionSetting(dummySession)).toEqual(off);
+  });
+
+  it("sends the whole preference and defaults to the heart without an emoji", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const cases = [
+      {
+        request: { enabled: false, emoji_id: emojiId, emoji_shortname: ":wave:" },
+        body: { enabled: false, emoji_id: emojiId, emoji_shortname: ":wave:" },
+      },
+      { request: { enabled: true }, body: { enabled: true, emoji_id: "0", emoji_shortname: "" } },
+    ];
+    for (let i = 0; i < cases.length; i++) {
+      setReply(tsproto.QuickReactionSetting.encode(cases[i].body).finish());
+      const res = await client.updateQuickReactionSetting(dummySession, cases[i].request);
+      expect(sent[i].urlPath).toBe("/mezon.api.Mezon/UpdateQuickReactionSetting");
+      expect(tsproto.QuickReactionSetting.decode(sent[i].body)).toEqual(cases[i].body);
+      expect(res).toEqual(cases[i].body);
+    }
+  });
+
+  it("rejects when the server refuses the update", async () => {
+    const { client, setReply } = createClientWithMockSend();
+    setReply(new Uint8Array(), 3);
+    await expect(
+      client.updateQuickReactionSetting(dummySession, { enabled: true }),
+    ).rejects.toMatchObject({ code: 3 });
+  });
+
+  it("dispatches quick_reaction_setting_event to onquickreactionsettingupdated", async () => {
+    const client = new Client("defaultkey", "127.0.0.1", "7350", false, 5000, false);
+    const transport = (client as unknown as { transport: MezonTransport }).transport;
+    let capturedHandlers: Parameters<MezonTransport["connect"]>[4] | undefined;
+    jest
+      .spyOn(transport, "connect")
+      .mockImplementation((_sid, _url, _cs, _v, handlers) => {
+        capturedHandlers = handlers;
+        handlers.onOpen({} as Event);
+      });
+    await client.connect("sid", "127.0.0.1:7350", false, false);
+
+    const received: ApiQuickReactionSetting[] = [];
+    client.onquickreactionsettingupdated = (setting) => received.push(setting);
+
+    const setting = { enabled: false, emoji_id: emojiId, emoji_shortname: ":wave:" };
+    const envelope = rtapi.Envelope.decode(
+      rtapi.Envelope.encode(
+        rtapi.Envelope.fromPartial({ quick_reaction_setting_event: setting }),
+      ).finish(),
+    );
+    await capturedHandlers!.onMessage(0, 0, envelope);
+    expect(received).toEqual([setting]);
+    client.disconnect(false);
   });
 });
