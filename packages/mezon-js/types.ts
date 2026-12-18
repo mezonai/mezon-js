@@ -1965,6 +1965,7 @@ export interface ApiAccount {
   password_setted?: boolean;
   // Mezon Pro subscriber
   pro_plan?: boolean;
+  short_url?: string;
 }
 
 /** Send a app token to the server. Used with authenticate/link/unlink. */
@@ -3047,6 +3048,7 @@ export interface ApiGenerateMezonMeetResponse {
   creator_id?: string;
   //
   event_id?: string;
+  short_url?: string;
 }
 
 /**  */
@@ -3147,6 +3149,7 @@ export interface ApiInviteUserRes {
   is_community: boolean;
   // true when the clan requires approval and the invite created a pending join request instead of joining
   join_pending?: boolean;
+  short_url?: string;
 }
 
 /** Add link invite users to. */
@@ -3165,6 +3168,8 @@ export interface ApiLinkInviteUser {
   id?: string;
   //
   invite_link?: string;
+  expiry_time_seconds?: number;
+  short_url?: string;
 }
 
 /** Add link invite users to. */
