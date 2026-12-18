@@ -1,4 +1,4 @@
-import { DEFAULT_API_QUEUE_DELAY_MS, MezonApi, setApiQueueDelay } from "../../api";
+import { DEFAULT_API_QUEUE_DELAY_MS, MezonApi } from "../../api";
 import { ChannelType } from "../../constants";
 import {
   ApiChannelDescription,
@@ -60,7 +60,7 @@ export class ChannelManager {
         .filter(Boolean)
         .reduce((acc: any, curr: any) => Object.assign(acc, curr), {});
     } catch (error) {} finally {
-      setApiQueueDelay(DEFAULT_API_QUEUE_DELAY_MS);
+      this.apiClient.setQueueDelay(DEFAULT_API_QUEUE_DELAY_MS);
     }
   }
 

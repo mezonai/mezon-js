@@ -1,6 +1,9 @@
 import {
+  HttpRateLimiter,
   buildFetchOptions,
   decodeGenerateMeetTokenResponse,
+  fetchWithRateLimit,
+  isAlwaysHotPathApi,
 } from "./utils";
 import { encode } from "js-base64";
 import * as tsproto from "mezon-js-protobuf";
@@ -508,6 +511,7 @@ export class MezonTransport {
 
   adapter: TransportAdapter;
   private readonly basePath: string;
+  private readonly httpLimiter: HttpRateLimiter;
   metricLatency: MetricsLatencyApi;
 
   constructor(
@@ -520,6 +524,7 @@ export class MezonTransport {
 
     this.basePath = basePath;
     this.adapter = new MezonNetworkAdapter();
+    this.httpLimiter = new HttpRateLimiter();
     this.metricLatency = new MetricsLatencyApi();
   }
 
@@ -607,8 +612,10 @@ export class MezonTransport {
     const { urlPath, fetchOptions } = data;
     const signal: AbortSignal | undefined = fetchOptions?.signal;
     let untypedMessage = fetchOptions as any;
+    let isBackendSocketApi = false;
     if (urlPath?.includes("/mezon.api.Mezon/")) {
       const apiName = urlPath.substring(17);
+      isBackendSocketApi = !isAlwaysHotPathApi(urlPath);
       untypedMessage = {
         api_request_event: {
           api_index: this.getApiFromPath(apiName),
@@ -644,8 +651,24 @@ export class MezonTransport {
         }
 
         const cid = this.generatecid();
+        let settled = false;
+        const recordDone = () => {
+          if (isBackendSocketApi && !settled) {
+            settled = true;
+            this.httpLimiter.recordSocketActivity();
+          }
+        };
         this.metricLatency.start(cid);
-        this.cIds[cid] = { resolve, reject };
+        this.cIds[cid] = {
+          resolve: (value: any) => {
+            recordDone();
+            resolve(value);
+          },
+          reject: (error: any) => {
+            recordDone();
+            reject(error);
+          },
+        };
         let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
         // Abandoning the call (a newer keystroke in search-as-you-type) drops the
         // pending cid so the late answer is discarded instead of resolving a
@@ -653,6 +676,7 @@ export class MezonTransport {
         const onAbort = () => {
           delete this.cIds[cid];
           if (timeoutHandle) clearTimeout(timeoutHandle);
+          recordDone();
           this.metricLatency.end(cid, true);
           reject(requestAbortedError());
         };
@@ -660,11 +684,15 @@ export class MezonTransport {
         if (sendTimeout !== Infinity && sendTimeout > 0) {
           timeoutHandle = setTimeout(() => {
             signal?.removeEventListener?.("abort", onAbort);
+            recordDone();
             this.metricLatency.end(cid, true);
             reject("The socket timed out while waiting for a response.");
           }, sendTimeout);
         }
 
+        if (isBackendSocketApi) {
+          this.httpLimiter.recordSocketActivity();
+        }
         untypedMessage.cid = cid;
         this.adapter.send(untypedMessage);
       }
@@ -9135,26 +9163,23 @@ export class MezonTransport {
       fetchOptions.headers["Authorization"] = "Bearer " + session.token;
     }
 
-    return Promise.race([
-      fetch(fullUrl, fetchOptions).then(async (response) => {
-        if (!response.ok) {
-          throw response;
-        }
-        if (response.status === 204) {
-          return {} as tsproto.ChannelMessageAck;
-        }
-        const buffer = await response.arrayBuffer();
-        return tsproto.ChannelMessageAck.decode(
-          new Uint8Array(buffer)
-        ) as unknown as tsproto.ChannelMessageAck;
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(
-          () => reject(new Error("Request timed out.")),
-          this.timeoutMs
-        )
-      ),
-    ]);
+    return fetchWithRateLimit(
+      this.httpLimiter,
+      fullUrl,
+      fetchOptions,
+      this.timeoutMs
+    ).then(async (response) => {
+      if (!response.ok) {
+        throw response;
+      }
+      if (response.status === 204) {
+        return {} as tsproto.ChannelMessageAck;
+      }
+      const buffer = await response.arrayBuffer();
+      return tsproto.ChannelMessageAck.decode(
+        new Uint8Array(buffer)
+      ) as unknown as tsproto.ChannelMessageAck;
+    });
   }
 
   /**  */

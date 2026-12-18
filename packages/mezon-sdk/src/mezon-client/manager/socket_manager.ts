@@ -1,7 +1,6 @@
 import { ErrorEvent, CloseEvent } from "ws";
 import {
   DEFAULT_API_QUEUE_DELAY_MS,
-  setApiQueueDelay,
   MezonApi,
 } from "../../api";
 import { ChannelStreamMode, ChannelType, Events } from "../../constants";
@@ -160,7 +159,7 @@ export class SocketManager {
 
     let pendingRetries = failedClanInits;
     for (let attempt = 1; attempt <= 5 && pendingRetries.length > 0; attempt++) {
-      setApiQueueDelay(DEFAULT_API_QUEUE_DELAY_MS + 500 * attempt);
+      this.apiClient.setQueueDelay(DEFAULT_API_QUEUE_DELAY_MS + 500 * attempt);
       const stillFailed: ApiClanDesc[] = [];
       for (const clan of pendingRetries) {
         const success = await this.initClanChannelsAndJoin(clan);
