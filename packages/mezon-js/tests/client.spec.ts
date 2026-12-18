@@ -1159,3 +1159,41 @@ describe("mezon-js quick reaction setting API", () => {
     client.disconnect(false);
   });
 });
+
+
+describe("share URLs", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("decodes the protocol tags on account, meeting and invite responses", async () => {
+    const { client, setReply } = createClientWithMockSend();
+    const url = "https://s.mezon.ai/abc";
+    const bytes = Buffer.from(url);
+    const reply = (tag: number, prefix: number[] = []) =>
+      setReply(new Uint8Array([...prefix, tag, bytes.length, ...bytes]));
+
+    reply(98);
+    expect((await client.getAccount(dummySession)).short_url).toBe(url);
+    reply(50);
+    expect((await client.createExternalMezonMeet(dummySession)).short_url).toBe(url);
+    reply(106);
+    expect((await client.inviteUser(dummySession, "42")).short_url).toBe(url);
+    reply(66, [48, 123]);
+    const link = await client.createLinkInviteUser(dummySession, { clan_id: "10", channel_id: "20" });
+    expect(link.short_url).toBe(url);
+    expect(link.expiry_time_seconds).toBe(123);
+  });
+
+  it("keeps legacy IDs without a short URL", () => {
+    const bytes = new Uint8Array([8, 42]);
+    expect(tsproto.InviteUserRes.decode(bytes)).toMatchObject({ clan_id: "42", short_url: "" });
+    expect(tsproto.LinkInviteUser.decode(bytes)).toMatchObject({ clan_id: "42", short_url: "" });
+    expect(tsproto.GenerateMezonMeetResponse.decode(bytes)).toMatchObject({ meet_id: "42", short_url: "" });
+    expect(tsproto.Account.decode(new Uint8Array()).short_url).toBe("");
+  });
+});

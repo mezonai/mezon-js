@@ -300,6 +300,7 @@ export interface Account {
   /** Profile banner url */
   banner: string;
   pro_plan: boolean;
+  short_url: string;
 }
 
 /** Obtain a new authentication token using a refresh token. */
@@ -1485,6 +1486,7 @@ export interface InviteUserRes {
   is_community: boolean;
   /** True when clan join_mode requires owner approval and the request was added to join_pending. */
   join_pending: boolean;
+  short_url: string;
 }
 
 /** Add link invite users to. */
@@ -1510,6 +1512,7 @@ export interface LinkInviteUser {
   /** expiry time */
   expiry_time_seconds: number;
   id: string;
+  short_url: string;
 }
 
 /** Get clan profile. */
@@ -3676,6 +3679,7 @@ export interface GenerateMezonMeetResponse {
   external_link: string;
   creator_id: string;
   event_id: string;
+  short_url: string;
 }
 
 export interface CreateRoomChannelApps {
@@ -4699,6 +4703,7 @@ function createBaseAccount(): Account {
     password_setted: false,
     banner: "",
     pro_plan: false,
+    short_url: "",
   };
 }
 
@@ -4736,6 +4741,9 @@ export const Account = {
     }
     if (message.pro_plan !== false) {
       writer.uint32(88).bool(message.pro_plan);
+    }
+    if (message.short_url !== "") {
+      writer.uint32(98).string(message.short_url);
     }
     return writer;
   },
@@ -4824,6 +4832,13 @@ export const Account = {
 
           message.pro_plan = reader.bool();
           continue;
+        case 12:
+          if (tag !== 98) {
+            break;
+          }
+
+          message.short_url = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -4846,6 +4861,7 @@ export const Account = {
       password_setted: isSet(object.password_setted) ? globalThis.Boolean(object.password_setted) : false,
       banner: isSet(object.banner) ? globalThis.String(object.banner) : "",
       pro_plan: isSet(object.pro_plan) ? globalThis.Boolean(object.pro_plan) : false,
+      short_url: isSet(object.short_url) ? globalThis.String(object.short_url) : "",
     };
   },
 
@@ -4884,6 +4900,9 @@ export const Account = {
     if (message.pro_plan !== false) {
       obj.pro_plan = message.pro_plan;
     }
+    if (message.short_url !== "") {
+      obj.short_url = message.short_url;
+    }
     return obj;
   },
 
@@ -4903,6 +4922,7 @@ export const Account = {
     message.password_setted = object.password_setted ?? false;
     message.banner = object.banner ?? "";
     message.pro_plan = object.pro_plan ?? false;
+    message.short_url = object.short_url ?? "";
     return message;
   },
 };
@@ -14602,6 +14622,7 @@ function createBaseInviteUserRes(): InviteUserRes {
     community_banner: "",
     is_community: false,
     join_pending: false,
+    short_url: "",
   };
 }
 
@@ -14642,6 +14663,9 @@ export const InviteUserRes = {
     }
     if (message.join_pending !== false) {
       writer.uint32(96).bool(message.join_pending);
+    }
+    if (message.short_url !== "") {
+      writer.uint32(106).string(message.short_url);
     }
     return writer;
   },
@@ -14737,6 +14761,13 @@ export const InviteUserRes = {
 
           message.join_pending = reader.bool();
           continue;
+        case 13:
+          if (tag !== 106) {
+            break;
+          }
+
+          message.short_url = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -14760,6 +14791,7 @@ export const InviteUserRes = {
       community_banner: isSet(object.community_banner) ? globalThis.String(object.community_banner) : "",
       is_community: isSet(object.is_community) ? globalThis.Boolean(object.is_community) : false,
       join_pending: isSet(object.join_pending) ? globalThis.Boolean(object.join_pending) : false,
+      short_url: isSet(object.short_url) ? globalThis.String(object.short_url) : "",
     };
   },
 
@@ -14801,6 +14833,9 @@ export const InviteUserRes = {
     if (message.join_pending !== false) {
       obj.join_pending = message.join_pending;
     }
+    if (message.short_url !== "") {
+      obj.short_url = message.short_url;
+    }
     return obj;
   },
 
@@ -14821,6 +14856,7 @@ export const InviteUserRes = {
     message.community_banner = object.community_banner ?? "";
     message.is_community = object.is_community ?? false;
     message.join_pending = object.join_pending ?? false;
+    message.short_url = object.short_url ?? "";
     return message;
   },
 };
@@ -14908,6 +14944,7 @@ function createBaseLinkInviteUser(): LinkInviteUser {
     create_time_seconds: 0,
     expiry_time_seconds: 0,
     id: "0",
+    short_url: "",
   };
 }
 
@@ -14933,6 +14970,9 @@ export const LinkInviteUser = {
     }
     if (message.id !== "0") {
       writer.uint32(56).int64(message.id);
+    }
+    if (message.short_url !== "") {
+      writer.uint32(66).string(message.short_url);
     }
     return writer;
   },
@@ -14993,6 +15033,13 @@ export const LinkInviteUser = {
 
           message.id = longToString(reader.int64() as Long);
           continue;
+        case 8:
+          if (tag !== 66) {
+            break;
+          }
+
+          message.short_url = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -15011,6 +15058,7 @@ export const LinkInviteUser = {
       create_time_seconds: isSet(object.create_time_seconds) ? globalThis.Number(object.create_time_seconds) : 0,
       expiry_time_seconds: isSet(object.expiry_time_seconds) ? globalThis.Number(object.expiry_time_seconds) : 0,
       id: isSet(object.id) ? globalThis.String(object.id) : "0",
+      short_url: isSet(object.short_url) ? globalThis.String(object.short_url) : "",
     };
   },
 
@@ -15037,6 +15085,9 @@ export const LinkInviteUser = {
     if (message.id !== "0") {
       obj.id = message.id;
     }
+    if (message.short_url !== "") {
+      obj.short_url = message.short_url;
+    }
     return obj;
   },
 
@@ -15052,6 +15103,7 @@ export const LinkInviteUser = {
     message.create_time_seconds = object.create_time_seconds ?? 0;
     message.expiry_time_seconds = object.expiry_time_seconds ?? 0;
     message.id = object.id ?? "0";
+    message.short_url = object.short_url ?? "";
     return message;
   },
 };
@@ -38469,7 +38521,7 @@ export const GenerateMeetTokenResponse = {
 };
 
 function createBaseGenerateMezonMeetResponse(): GenerateMezonMeetResponse {
-  return { meet_id: "0", room_name: "", external_link: "", creator_id: "0", event_id: "0" };
+  return { meet_id: "0", room_name: "", external_link: "", creator_id: "0", event_id: "0", short_url: "" };
 }
 
 export const GenerateMezonMeetResponse = {
@@ -38488,6 +38540,9 @@ export const GenerateMezonMeetResponse = {
     }
     if (message.event_id !== "0") {
       writer.uint32(40).int64(message.event_id);
+    }
+    if (message.short_url !== "") {
+      writer.uint32(50).string(message.short_url);
     }
     return writer;
   },
@@ -38534,6 +38589,13 @@ export const GenerateMezonMeetResponse = {
 
           message.event_id = longToString(reader.int64() as Long);
           continue;
+        case 6:
+          if (tag !== 50) {
+            break;
+          }
+
+          message.short_url = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -38550,6 +38612,7 @@ export const GenerateMezonMeetResponse = {
       external_link: isSet(object.external_link) ? globalThis.String(object.external_link) : "",
       creator_id: isSet(object.creator_id) ? globalThis.String(object.creator_id) : "0",
       event_id: isSet(object.event_id) ? globalThis.String(object.event_id) : "0",
+      short_url: isSet(object.short_url) ? globalThis.String(object.short_url) : "",
     };
   },
 
@@ -38570,6 +38633,9 @@ export const GenerateMezonMeetResponse = {
     if (message.event_id !== "0") {
       obj.event_id = message.event_id;
     }
+    if (message.short_url !== "") {
+      obj.short_url = message.short_url;
+    }
     return obj;
   },
 
@@ -38583,6 +38649,7 @@ export const GenerateMezonMeetResponse = {
     message.external_link = object.external_link ?? "";
     message.creator_id = object.creator_id ?? "0";
     message.event_id = object.event_id ?? "0";
+    message.short_url = object.short_url ?? "";
     return message;
   },
 };
