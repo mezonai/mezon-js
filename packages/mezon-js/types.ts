@@ -3063,6 +3063,19 @@ export interface ApiGenerateMeetTokenExternalResponse {
   url?: string;
 }
 
+export enum MeetJoinStatus {
+  WAITING = 0,
+  APPROVED = 1,
+  DECLINED = 2,
+  EXPIRED = 3,
+}
+
+export interface ApiGetMeetJoinStatusResponse {
+  status?: MeetJoinStatus;
+  token?: string;
+  url?: string;
+}
+
 /**  */
 export interface ApiMeetParticipantRequest {
   //
@@ -4179,6 +4192,23 @@ export interface ApiReviewJoinPendingResponse {
   clan_id?: string;
   user_id?: string;
   approved?: boolean;
+}
+
+export interface ApiVoiceJoinWaitingUser {
+  user_id?: string;
+  username?: string;
+  display_name?: string;
+  avatar?: string;
+  create_time_seconds?: string;
+}
+
+export interface ApiListVoiceJoinWaitingRequest {
+  channel_id: string;
+}
+
+export interface ApiListVoiceJoinWaitingResponse {
+  channel_id?: string;
+  users?: Array<ApiVoiceJoinWaitingUser>;
 }
 
 /** Request for an active voice participant to admit or reject a waiting user. */

@@ -232,6 +232,7 @@ export enum ApiNameEnum {
   UpdateQuickReactionSetting,
   ListClanBadges,
   UpdateClanBadges,
+  ListVoiceJoinWaiting,
 }
 
 export function getApiFromPath(apiPath: string): number | undefined {

@@ -80,6 +80,8 @@ import {
   ApiListJoinPendingResponse,
   ApiReviewJoinPendingRequest,
   ApiReviewJoinPendingResponse,
+  ApiListVoiceJoinWaitingRequest,
+  ApiListVoiceJoinWaitingResponse,
   ApiReviewVoiceJoinRequest,
   ApiReviewVoiceJoinResponse,
   VoiceJoinWaitingEvent,
@@ -190,6 +192,7 @@ import {
   ApiUpdateRoleOrderRequest,
   ApiGenerateMezonMeetResponse,
   ApiGenerateMeetTokenExternalResponse,
+  ApiGetMeetJoinStatusResponse,
   ApiUpdateClanOrderRequest,
   ApiMessage2InboxRequest,
   ApiListClanDiscover,
@@ -3786,6 +3789,20 @@ export class Client {
     return this.transport.reviewVoiceJoin(request);
   }
 
+  async listVoiceJoinWaiting(
+    session: ApiSession,
+    request: ApiListVoiceJoinWaitingRequest
+  ): Promise<ApiListVoiceJoinWaitingResponse> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.listVoiceJoinWaiting(request);
+  }
+
   async listUserDecorations(
     session: ApiSession,
     userIds: string[],
@@ -5992,13 +6009,25 @@ export class Client {
     token: string,
     username?: string,
     metadata?: string,
-    isGuest?: boolean
+    isGuest?: boolean,
+    session?: ApiSession
   ): Promise<ApiGenerateMeetTokenExternalResponse> {
+    const bearer = session?.session_id || session?.token;
+    const options = bearer
+      ? { headers: { Authorization: "Bearer " + bearer } }
+      : {};
     return this.transport
-      .generateMeetTokenExternal(token, username, metadata, isGuest)
+      .generateMeetTokenExternal(token, username, metadata, isGuest, options)
       .then((response: ApiGenerateMeetTokenExternalResponse) => {
         return Promise.resolve(response);
       });
+  }
+
+  async getMeetJoinStatus(
+    token: string,
+    guestUserId: string
+  ): Promise<ApiGetMeetJoinStatusResponse> {
+    return this.transport.getMeetJoinStatus(token, guestUserId);
   }
 
   async removeMezonMeetParticipant(
