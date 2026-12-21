@@ -4573,6 +4573,17 @@ export interface ReviewVoiceJoinResponse {
   approved: boolean;
 }
 
+export interface GetMeetJoinStatusRequest {
+  token: string;
+  guest_user_id: string;
+}
+
+export interface GetMeetJoinStatusResponse {
+  status: number;
+  token: string;
+  url: string;
+}
+
 /**
  * A user's avatar decoration. frame: -1 hidden, 0 automatic (derived from the user id), n = frame n of the client catalog.
  * pro_plan: the user currently has Pro; clients draw the frame and the Pro badge only when it is set.
@@ -49328,6 +49339,169 @@ export const ReviewVoiceJoinResponse = {
     message.channel_id = object.channel_id ?? "0";
     message.user_id = object.user_id ?? "0";
     message.approved = object.approved ?? false;
+    return message;
+  },
+};
+
+function createBaseGetMeetJoinStatusRequest(): GetMeetJoinStatusRequest {
+  return { token: "", guest_user_id: "0" };
+}
+
+export const GetMeetJoinStatusRequest = {
+  encode(message: GetMeetJoinStatusRequest, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
+    if (message.token !== "") {
+      writer.uint32(10).string(message.token);
+    }
+    if (message.guest_user_id !== "0") {
+      writer.uint32(16).int64(message.guest_user_id);
+    }
+    return writer;
+  },
+
+  decode(input: _m0.Reader | Uint8Array, length?: number): GetMeetJoinStatusRequest {
+    const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetMeetJoinStatusRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1:
+          if (tag !== 10) {
+            break;
+          }
+
+          message.token = reader.string();
+          continue;
+        case 2:
+          if (tag !== 16) {
+            break;
+          }
+
+          message.guest_user_id = longToString(reader.int64() as Long);
+          continue;
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skipType(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetMeetJoinStatusRequest {
+    return {
+      token: isSet(object.token) ? globalThis.String(object.token) : "",
+      guest_user_id: isSet(object.guest_user_id) ? globalThis.String(object.guest_user_id) : "0",
+    };
+  },
+
+  toJSON(message: GetMeetJoinStatusRequest): unknown {
+    const obj: any = {};
+    if (message.token !== "") {
+      obj.token = message.token;
+    }
+    if (message.guest_user_id !== "0") {
+      obj.guest_user_id = message.guest_user_id;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetMeetJoinStatusRequest>, I>>(base?: I): GetMeetJoinStatusRequest {
+    return GetMeetJoinStatusRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetMeetJoinStatusRequest>, I>>(object: I): GetMeetJoinStatusRequest {
+    const message = createBaseGetMeetJoinStatusRequest();
+    message.token = object.token ?? "";
+    message.guest_user_id = object.guest_user_id ?? "0";
+    return message;
+  },
+};
+
+function createBaseGetMeetJoinStatusResponse(): GetMeetJoinStatusResponse {
+  return { status: 0, token: "", url: "" };
+}
+
+export const GetMeetJoinStatusResponse = {
+  encode(message: GetMeetJoinStatusResponse, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
+    if (message.status !== 0) {
+      writer.uint32(8).int32(message.status);
+    }
+    if (message.token !== "") {
+      writer.uint32(18).string(message.token);
+    }
+    if (message.url !== "") {
+      writer.uint32(26).string(message.url);
+    }
+    return writer;
+  },
+
+  decode(input: _m0.Reader | Uint8Array, length?: number): GetMeetJoinStatusResponse {
+    const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetMeetJoinStatusResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1:
+          if (tag !== 8) {
+            break;
+          }
+
+          message.status = reader.int32();
+          continue;
+        case 2:
+          if (tag !== 18) {
+            break;
+          }
+
+          message.token = reader.string();
+          continue;
+        case 3:
+          if (tag !== 26) {
+            break;
+          }
+
+          message.url = reader.string();
+          continue;
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skipType(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetMeetJoinStatusResponse {
+    return {
+      status: isSet(object.status) ? globalThis.Number(object.status) : 0,
+      token: isSet(object.token) ? globalThis.String(object.token) : "",
+      url: isSet(object.url) ? globalThis.String(object.url) : "",
+    };
+  },
+
+  toJSON(message: GetMeetJoinStatusResponse): unknown {
+    const obj: any = {};
+    if (message.status !== 0) {
+      obj.status = Math.round(message.status);
+    }
+    if (message.token !== "") {
+      obj.token = message.token;
+    }
+    if (message.url !== "") {
+      obj.url = message.url;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetMeetJoinStatusResponse>, I>>(base?: I): GetMeetJoinStatusResponse {
+    return GetMeetJoinStatusResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetMeetJoinStatusResponse>, I>>(object: I): GetMeetJoinStatusResponse {
+    const message = createBaseGetMeetJoinStatusResponse();
+    message.status = object.status ?? 0;
+    message.token = object.token ?? "";
+    message.url = object.url ?? "";
     return message;
   },
 };

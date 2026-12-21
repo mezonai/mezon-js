@@ -95,6 +95,8 @@ import {
   ApiListJoinPendingResponse,
   ApiReviewJoinPendingRequest,
   ApiReviewJoinPendingResponse,
+  ApiListVoiceJoinWaitingRequest,
+  ApiListVoiceJoinWaitingResponse,
   ApiReviewVoiceJoinRequest,
   ApiReviewVoiceJoinResponse,
   ApiUserDecoration,
@@ -108,6 +110,7 @@ import {
   ApiGenerateClanWebhookRequest,
   ApiGenerateClanWebhookResponse,
   ApiGenerateMeetTokenExternalResponse,
+  ApiGetMeetJoinStatusResponse,
   ApiGenerateMeetTokenRequest,
   ApiGenerateMeetTokenResponse,
   ApiGenerateMezonMeetResponse,
@@ -484,6 +487,7 @@ enum ApiNameEnum {
   UpdateQuickReactionSetting,
   ListClanBadges,
   UpdateClanBadges,
+  ListVoiceJoinWaiting,
 }
 
 export interface MezonTransportHandlers {
@@ -3958,6 +3962,42 @@ export class MezonTransport {
         return tsproto.ReviewVoiceJoinResponse.decode(
           response.message
         ) as ApiReviewVoiceJoinResponse;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  listVoiceJoinWaiting(
+    body: ApiListVoiceJoinWaitingRequest,
+    options = {}
+  ): Promise<ApiListVoiceJoinWaitingResponse> {
+    if (body === null || body === undefined) {
+      throw new Error(
+        "'body' is a required parameter but is null or undefined."
+      );
+    }
+    const urlPath = "/mezon.api.Mezon/ListVoiceJoinWaiting";
+    const bodyWriter = tsproto.ListVoiceJoinWaitingRequest.encode(
+      tsproto.ListVoiceJoinWaitingRequest.fromPartial(body)
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.ListVoiceJoinWaitingResponse.decode(
+          response.message
+        ) as ApiListVoiceJoinWaitingResponse;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(
@@ -8332,6 +8372,49 @@ export class MezonTransport {
         return tsproto.GenerateMeetTokenExternalResponse.decode(
           new Uint8Array(buffer)
         ) as ApiGenerateMeetTokenExternalResponse;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  getMeetJoinStatus(
+    token: string,
+    guestUserId: string,
+    options = {}
+  ): Promise<ApiGetMeetJoinStatusResponse> {
+    if (token === null || token === undefined) {
+      throw new Error(
+        "'token' is a required parameter but is null or undefined."
+      );
+    }
+    const urlPath = "/v2/meet/external/{token}/status".replace(
+      "{token}",
+      encodeURIComponent(String(token))
+    );
+    const queryParams = new Map<string, any>();
+
+    const bodyJson = JSON.stringify({ guest_user_id: guestUserId });
+
+    const fullUrl = this.buildFullUrl(this.basePath, urlPath, queryParams);
+    const fetchOptions = buildFetchOptions("POST", options, bodyJson);
+
+    fetchOptions.headers["Accept"] = "application/x-protobuf";
+    fetchOptions.headers["Content-Type"] = "application/json";
+
+    return Promise.race([
+      fetch(fullUrl, fetchOptions).then(async (response) => {
+        if (!response.ok) {
+          throw response;
+        }
+        const buffer = await response.arrayBuffer();
+        return tsproto.GetMeetJoinStatusResponse.decode(
+          new Uint8Array(buffer)
+        ) as ApiGetMeetJoinStatusResponse;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

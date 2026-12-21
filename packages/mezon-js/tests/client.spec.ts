@@ -4,6 +4,7 @@ import * as tsproto from "../../mezon-js-protobuf/api/api";
 import * as rtapi from "../../mezon-js-protobuf/rtapi/realtime";
 import { Client } from "../client";
 import { MezonTransport } from "../transport";
+import { MeetJoinStatus } from "../types";
 import type {
   ApiClanBadgeRef,
   ApiClanBadgeSet,
@@ -1195,5 +1196,76 @@ describe("share URLs", () => {
     expect(tsproto.LinkInviteUser.decode(bytes)).toMatchObject({ clan_id: "42", short_url: "" });
     expect(tsproto.GenerateMezonMeetResponse.decode(bytes)).toMatchObject({ meet_id: "42", short_url: "" });
     expect(tsproto.Account.decode(new Uint8Array()).short_url).toBe("");
+  });
+});
+
+describe("mezon-js external meet waiting room", () => {
+  const originalFetch = globalThis.fetch;
+  const fetchMock = jest.fn();
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    fetchMock.mockReset();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  const replyWith = (bytes: Uint8Array) =>
+    fetchMock.mockResolvedValue({ ok: true, arrayBuffer: async () => Uint8Array.from(bytes).buffer });
+
+  it("sends the session so hosts can join directly, and nothing for guests", async () => {
+    const { client } = createClientWithMockSend();
+    replyWith(
+      tsproto.GenerateMeetTokenExternalResponse.encode(
+        tsproto.GenerateMeetTokenExternalResponse.fromPartial({ guest_user_id: "9007199254740993", url: "wss://sfu.test/ws" }),
+      ).finish(),
+    );
+
+    const waiting = await client.generateMeetTokenExternal("code", "bob", "Bob;", true);
+    expect(waiting).toMatchObject({ token: "", guest_user_id: "9007199254740993" });
+    await client.generateMeetTokenExternal("code", "bob", "Bob;", false, { token: "jwt", session_id: "sid" });
+    await client.generateMeetTokenExternal("code", "bob", "Bob;", false, { token: "jwt" });
+
+    const bearers = fetchMock.mock.calls.map(([, init]) => init.headers["Authorization"]);
+    expect(bearers).toEqual([undefined, "Bearer sid", "Bearer jwt"]);
+  });
+
+  it("reads the join status of a waiting guest", async () => {
+    const { client } = createClientWithMockSend();
+    replyWith(
+      tsproto.GetMeetJoinStatusResponse.encode(
+        tsproto.GetMeetJoinStatusResponse.fromPartial({ status: 1, token: "sfu", url: "wss://sfu.test/ws" }),
+      ).finish(),
+    );
+
+    const res = await client.getMeetJoinStatus("a:b", "9007199254740993");
+    expect(res).toEqual({ status: MeetJoinStatus.APPROVED, token: "sfu", url: "wss://sfu.test/ws" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("/v2/meet/external/a%3Ab/status");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ guest_user_id: "9007199254740993" });
+
+    replyWith(new Uint8Array());
+    expect((await client.getMeetJoinStatus("a:b", "1")).status).toBe(MeetJoinStatus.WAITING);
+  });
+
+  it("lists the guests waiting for a host", async () => {
+    const { client, transport, sent, setReply } = createClientWithMockSend();
+    expect(transport.getApiFromPath("ListVoiceJoinWaiting")).toBe(233);
+    const user = { user_id: "77", username: "bob", display_name: "Bob", avatar: "", create_time_seconds: "1700000000" };
+    setReply(
+      tsproto.ListVoiceJoinWaitingResponse.encode(
+        tsproto.ListVoiceJoinWaitingResponse.fromPartial({ channel_id: "200", users: [user] }),
+      ).finish(),
+    );
+
+    const res = await client.listVoiceJoinWaiting(dummySession, { channel_id: "200" });
+    expect(res).toEqual({ channel_id: "200", users: [user] });
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListVoiceJoinWaiting");
+    expect(tsproto.ListVoiceJoinWaitingRequest.decode(sent[0].body)).toEqual({ channel_id: "200" });
   });
 });
