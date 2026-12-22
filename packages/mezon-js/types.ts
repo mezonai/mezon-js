@@ -4128,13 +4128,13 @@ export interface ApiGetOverrideEveryoneChannelResponse {
 /** User preference for who may start a new DM with this account. */
 export interface ApiDMSetting {
   only_friends_dm?: boolean;
-  allow_friend_search?: boolean;
+  allow_find_me?: boolean;
 }
 
 /** Update the current user's DM privacy setting. */
 export interface ApiUpdateDMSettingRequest {
   only_friends_dm?: boolean;
-  allow_friend_search?: boolean;
+  allow_find_me?: boolean;
 }
 
 /** Redeem a Pro plan coupon. clan_id "0" unlocks the current user; a clan id unlocks that clan. */

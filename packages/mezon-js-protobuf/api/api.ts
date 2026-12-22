@@ -4484,13 +4484,13 @@ export interface SfuBreakoutMergeRequest {
 
 export interface DMSetting {
   only_friends_dm: boolean;
-  allow_friend_search: boolean;
+  allow_find_me: boolean;
 }
 
 export interface UpdateDMSettingRequest {
   only_friends_dm: boolean;
   /** When set, only this setting is saved and only_friends_dm is ignored; old clients never send it. */
-  allow_friend_search: boolean | undefined;
+  allow_find_me: boolean | undefined;
 }
 
 /** Success body is NoParams. Failures use status codes. */
@@ -48188,7 +48188,7 @@ export const SfuBreakoutMergeRequest = {
 };
 
 function createBaseDMSetting(): DMSetting {
-  return { only_friends_dm: false, allow_friend_search: false };
+  return { only_friends_dm: false, allow_find_me: false };
 }
 
 export const DMSetting = {
@@ -48196,8 +48196,8 @@ export const DMSetting = {
     if (message.only_friends_dm !== false) {
       writer.uint32(8).bool(message.only_friends_dm);
     }
-    if (message.allow_friend_search !== false) {
-      writer.uint32(16).bool(message.allow_friend_search);
+    if (message.allow_find_me !== false) {
+      writer.uint32(16).bool(message.allow_find_me);
     }
     return writer;
   },
@@ -48221,7 +48221,7 @@ export const DMSetting = {
             break;
           }
 
-          message.allow_friend_search = reader.bool();
+          message.allow_find_me = reader.bool();
           continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
@@ -48235,7 +48235,7 @@ export const DMSetting = {
   fromJSON(object: any): DMSetting {
     return {
       only_friends_dm: isSet(object.only_friends_dm) ? globalThis.Boolean(object.only_friends_dm) : false,
-      allow_friend_search: isSet(object.allow_friend_search) ? globalThis.Boolean(object.allow_friend_search) : false,
+      allow_find_me: isSet(object.allow_find_me) ? globalThis.Boolean(object.allow_find_me) : false,
     };
   },
 
@@ -48244,8 +48244,8 @@ export const DMSetting = {
     if (message.only_friends_dm !== false) {
       obj.only_friends_dm = message.only_friends_dm;
     }
-    if (message.allow_friend_search !== false) {
-      obj.allow_friend_search = message.allow_friend_search;
+    if (message.allow_find_me !== false) {
+      obj.allow_find_me = message.allow_find_me;
     }
     return obj;
   },
@@ -48256,13 +48256,13 @@ export const DMSetting = {
   fromPartial<I extends Exact<DeepPartial<DMSetting>, I>>(object: I): DMSetting {
     const message = createBaseDMSetting();
     message.only_friends_dm = object.only_friends_dm ?? false;
-    message.allow_friend_search = object.allow_friend_search ?? false;
+    message.allow_find_me = object.allow_find_me ?? false;
     return message;
   },
 };
 
 function createBaseUpdateDMSettingRequest(): UpdateDMSettingRequest {
-  return { only_friends_dm: false, allow_friend_search: undefined };
+  return { only_friends_dm: false, allow_find_me: undefined };
 }
 
 export const UpdateDMSettingRequest = {
@@ -48270,8 +48270,8 @@ export const UpdateDMSettingRequest = {
     if (message.only_friends_dm !== false) {
       writer.uint32(8).bool(message.only_friends_dm);
     }
-    if (message.allow_friend_search !== undefined) {
-      BoolValue.encode({ value: message.allow_friend_search! }, writer.uint32(18).fork()).ldelim();
+    if (message.allow_find_me !== undefined) {
+      BoolValue.encode({ value: message.allow_find_me! }, writer.uint32(18).fork()).ldelim();
     }
     return writer;
   },
@@ -48295,7 +48295,7 @@ export const UpdateDMSettingRequest = {
             break;
           }
 
-          message.allow_friend_search = BoolValue.decode(reader, reader.uint32()).value;
+          message.allow_find_me = BoolValue.decode(reader, reader.uint32()).value;
           continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
@@ -48309,7 +48309,7 @@ export const UpdateDMSettingRequest = {
   fromJSON(object: any): UpdateDMSettingRequest {
     return {
       only_friends_dm: isSet(object.only_friends_dm) ? globalThis.Boolean(object.only_friends_dm) : false,
-      allow_friend_search: isSet(object.allow_friend_search) ? Boolean(object.allow_friend_search) : undefined,
+      allow_find_me: isSet(object.allow_find_me) ? Boolean(object.allow_find_me) : undefined,
     };
   },
 
@@ -48318,8 +48318,8 @@ export const UpdateDMSettingRequest = {
     if (message.only_friends_dm !== false) {
       obj.only_friends_dm = message.only_friends_dm;
     }
-    if (message.allow_friend_search !== undefined) {
-      obj.allow_friend_search = message.allow_friend_search;
+    if (message.allow_find_me !== undefined) {
+      obj.allow_find_me = message.allow_find_me;
     }
     return obj;
   },
@@ -48330,7 +48330,7 @@ export const UpdateDMSettingRequest = {
   fromPartial<I extends Exact<DeepPartial<UpdateDMSettingRequest>, I>>(object: I): UpdateDMSettingRequest {
     const message = createBaseUpdateDMSettingRequest();
     message.only_friends_dm = object.only_friends_dm ?? false;
-    message.allow_friend_search = object.allow_friend_search ?? undefined;
+    message.allow_find_me = object.allow_find_me ?? undefined;
     return message;
   },
 };
