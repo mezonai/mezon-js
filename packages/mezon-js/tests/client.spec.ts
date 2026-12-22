@@ -1269,3 +1269,21 @@ describe("mezon-js external meet waiting room", () => {
     expect(tsproto.ListVoiceJoinWaitingRequest.decode(sent[0].body)).toEqual({ channel_id: "200" });
   });
 });
+
+describe("mezon-js listRoleUsers paging", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("sends the page number and limit as field 2 and 3 of ListRoleUsersRequest", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const user = { id: "77", username: "bob", display_name: "Bob", avatar_url: "", online: false };
+    setReply(tsproto.RoleUserList.encode(tsproto.RoleUserList.fromPartial({ role_users: [user] })).finish());
+
+    const res = await client.listRoleUsers(dummySession, "500", 100, 2);
+    expect(res.role_users).toEqual([expect.objectContaining(user)]);
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListRoleUsers");
+    expect(tsproto.ListRoleUsersRequest.decode(sent[0].body)).toEqual({ role_id: "500", limit: 100, page: 2 });
+
+    await client.listRoleUsers(dummySession, "500");
+    expect(tsproto.ListRoleUsersRequest.decode(sent[1].body)).toEqual({ role_id: "500", limit: 0, page: 0 });
+  });
+});

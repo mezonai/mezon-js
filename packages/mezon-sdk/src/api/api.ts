@@ -2146,13 +2146,10 @@ export interface ListPermissionsRequest {
   role_id: string;
 }
 
-/** List (and optionally filter) role-users. */
 export interface ListRoleUsersRequest {
   role_id: string;
-  /** Max number of records to return. Between 1 and 100. */
   limit: number;
-  /** An optional next page cursor. */
-  cursor: string;
+  page: number;
 }
 
 /** List Permission Of User In The Clan. */
@@ -21673,7 +21670,7 @@ export const ListPermissionsRequest = {
 };
 
 function createBaseListRoleUsersRequest(): ListRoleUsersRequest {
-  return { role_id: "0", limit: 0, cursor: "" };
+  return { role_id: "0", limit: 0, page: 0 };
 }
 
 export const ListRoleUsersRequest = {
@@ -21684,8 +21681,8 @@ export const ListRoleUsersRequest = {
     if (message.limit !== 0) {
       writer.uint32(16).int32(message.limit);
     }
-    if (message.cursor !== "") {
-      writer.uint32(26).string(message.cursor);
+    if (message.page !== 0) {
+      writer.uint32(24).int32(message.page);
     }
     return writer;
   },
@@ -21712,11 +21709,11 @@ export const ListRoleUsersRequest = {
           message.limit = reader.int32();
           continue;
         case 3:
-          if (tag !== 26) {
+          if (tag !== 24) {
             break;
           }
 
-          message.cursor = reader.string();
+          message.page = reader.int32();
           continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
@@ -21731,7 +21728,7 @@ export const ListRoleUsersRequest = {
     return {
       role_id: isSet(object.role_id) ? globalThis.String(object.role_id) : "0",
       limit: isSet(object.limit) ? globalThis.Number(object.limit) : 0,
-      cursor: isSet(object.cursor) ? globalThis.String(object.cursor) : "",
+      page: isSet(object.page) ? globalThis.Number(object.page) : 0,
     };
   },
 
@@ -21743,8 +21740,8 @@ export const ListRoleUsersRequest = {
     if (message.limit !== 0) {
       obj.limit = Math.round(message.limit);
     }
-    if (message.cursor !== "") {
-      obj.cursor = message.cursor;
+    if (message.page !== 0) {
+      obj.page = Math.round(message.page);
     }
     return obj;
   },
@@ -21756,7 +21753,7 @@ export const ListRoleUsersRequest = {
     const message = createBaseListRoleUsersRequest();
     message.role_id = object.role_id ?? "0";
     message.limit = object.limit ?? 0;
-    message.cursor = object.cursor ?? "";
+    message.page = object.page ?? 0;
     return message;
   },
 };
