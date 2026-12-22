@@ -2829,7 +2829,7 @@ export class Client {
     session: ApiSession,
     roleId: string,
     limit?: number,
-    cursor?: string
+    page?: number
   ): Promise<ApiRoleUserList> {
     if (
       this.autoFallbackHttp &&
@@ -2839,7 +2839,7 @@ export class Client {
     }
 
     return this.transport
-      .listRoleUsers(roleId, limit, cursor)
+      .listRoleUsers(roleId, limit, page)
       .then((response: ApiRoleUserList) => {
         return Promise.resolve(response);
       });

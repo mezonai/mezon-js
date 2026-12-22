@@ -6007,7 +6007,7 @@ export class MezonTransport {
   listRoleUsers(
     roleId: string,
     limit?: number,
-    cursor?: string,
+    page?: number,
     options = {}
   ): Promise<ApiRoleUserList> {
     if (roleId === null || roleId === undefined) {
@@ -6021,7 +6021,7 @@ export class MezonTransport {
       tsproto.ListRoleUsersRequest.fromPartial({
         role_id: roleId,
         limit: limit,
-        cursor: cursor,
+        page: page,
       })
     );
     const encodedBody = bodyWriter.finish();
