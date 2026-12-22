@@ -4489,7 +4489,6 @@ export interface DMSetting {
 
 export interface UpdateDMSettingRequest {
   only_friends_dm: boolean;
-  /** When set, only this setting is saved and only_friends_dm is ignored; old clients never send it. */
   allow_find_me: boolean | undefined;
 }
 
