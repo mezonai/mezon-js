@@ -1287,3 +1287,25 @@ describe("mezon-js listRoleUsers paging", () => {
     expect(tsproto.ListRoleUsersRequest.decode(sent[1].body)).toEqual({ role_id: "500", limit: 0, page: 0 });
   });
 });
+
+describe("mezon-js listClanUsers paging", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("sends page as field 2 and limit as field 3 of ListClanUsersRequest", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    setReply(
+      tsproto.ClanUserList.encode(
+        tsproto.ClanUserList.fromPartial({ clan_users: [{ user: { id: "1001", username: "late" } }], clan_id: "10" }),
+      ).finish(),
+    );
+
+    const res = await client.listClanUsers(dummySession, "10", 100, 11);
+    expect(res.clan_users!.map((u) => u.user!.id)).toEqual(["1001"]);
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListClanUsers");
+    expect(tsproto.ListClanUsersRequest.decode(sent[0].body)).toEqual({ clan_id: "10", page: 11, limit: 100 });
+
+    await client.listClanUsers(dummySession, "10");
+    expect(sent[1].body).toEqual(tsproto.ListClanUsersRequest.encode({ clan_id: "10", page: 0, limit: 0 }).finish());
+    expect(tsproto.ListClanUsersRequest.decode(sent[1].body)).toEqual({ clan_id: "10", page: 0, limit: 0 });
+  });
+});

@@ -961,6 +961,8 @@ export interface ListChannelAttachmentRequest {
 export interface ListClanUsersRequest {
   /** The clan ID to list from. */
   clan_id: string;
+  page: number;
+  limit: number;
 }
 
 /** List clan members' custom status strings (user_status) by clan. */
@@ -10485,13 +10487,19 @@ export const ListChannelAttachmentRequest = {
 };
 
 function createBaseListClanUsersRequest(): ListClanUsersRequest {
-  return { clan_id: "0" };
+  return { clan_id: "0", page: 0, limit: 0 };
 }
 
 export const ListClanUsersRequest = {
   encode(message: ListClanUsersRequest, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
     if (message.clan_id !== "0") {
       writer.uint32(8).int64(message.clan_id);
+    }
+    if (message.page !== 0) {
+      writer.uint32(16).int32(message.page);
+    }
+    if (message.limit !== 0) {
+      writer.uint32(24).int32(message.limit);
     }
     return writer;
   },
@@ -10510,6 +10518,20 @@ export const ListClanUsersRequest = {
 
           message.clan_id = longToString(reader.int64() as Long);
           continue;
+        case 2:
+          if (tag !== 16) {
+            break;
+          }
+
+          message.page = reader.int32();
+          continue;
+        case 3:
+          if (tag !== 24) {
+            break;
+          }
+
+          message.limit = reader.int32();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -10520,13 +10542,23 @@ export const ListClanUsersRequest = {
   },
 
   fromJSON(object: any): ListClanUsersRequest {
-    return { clan_id: isSet(object.clan_id) ? globalThis.String(object.clan_id) : "0" };
+    return {
+      clan_id: isSet(object.clan_id) ? globalThis.String(object.clan_id) : "0",
+      page: isSet(object.page) ? globalThis.Number(object.page) : 0,
+      limit: isSet(object.limit) ? globalThis.Number(object.limit) : 0,
+    };
   },
 
   toJSON(message: ListClanUsersRequest): unknown {
     const obj: any = {};
     if (message.clan_id !== "0") {
       obj.clan_id = message.clan_id;
+    }
+    if (message.page !== 0) {
+      obj.page = Math.round(message.page);
+    }
+    if (message.limit !== 0) {
+      obj.limit = Math.round(message.limit);
     }
     return obj;
   },
@@ -10537,6 +10569,8 @@ export const ListClanUsersRequest = {
   fromPartial<I extends Exact<DeepPartial<ListClanUsersRequest>, I>>(object: I): ListClanUsersRequest {
     const message = createBaseListClanUsersRequest();
     message.clan_id = object.clan_id ?? "0";
+    message.page = object.page ?? 0;
+    message.limit = object.limit ?? 0;
     return message;
   },
 };

@@ -2509,7 +2509,9 @@ export class Client {
   /** List a channel's users. */
   async listClanUsers(
     session: ApiSession,
-    clanId: string
+    clanId: string,
+    limit?: number,
+    page?: number
   ): Promise<ApiClanUserList> {
     if (
       this.autoFallbackHttp &&
@@ -2519,7 +2521,7 @@ export class Client {
     }
 
     return this.transport
-      .listClanUsers(clanId)
+      .listClanUsers(clanId, limit, page)
       .then((response: ApiClanUserList) => {
         const result: ApiClanUserList = {
           clan_users: [],

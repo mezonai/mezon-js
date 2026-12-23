@@ -3052,7 +3052,12 @@ export class MezonTransport {
   }
 
   /** List all users that are part of a clan. */
-  listClanUsers(clanId: string, options = {}): Promise<ApiClanUserList> {
+  listClanUsers(
+    clanId: string,
+    limit?: number,
+    page?: number,
+    options = {}
+  ): Promise<ApiClanUserList> {
     if (clanId === null || clanId === undefined) {
       throw new Error(
         "'clanId' is a required parameter but is null or undefined."
@@ -3061,7 +3066,11 @@ export class MezonTransport {
     const urlPath = "/mezon.api.Mezon/ListClanUsers";
 
     const bodyWriter = tsproto.ListClanUsersRequest.encode(
-      tsproto.ListClanUsersRequest.fromPartial({ clan_id: clanId })
+      tsproto.ListClanUsersRequest.fromPartial({
+        clan_id: clanId,
+        limit: limit,
+        page: page,
+      })
     );
     const encodedBody = bodyWriter.finish();
 
