@@ -71,36 +71,7 @@ export class MezonChatElement extends HTMLElement {
       }
 
       if (this.hasAttribute('theme')) {
-         const themeInput = this.getAttribute('theme')?.trim();
-         if (!themeInput) return;
-
-         if (IsHexColor(themeInput)) {
-            const primary = NormalizeHex(themeInput);
-
-            const hoverColor = isLight(primary)
-               ? darken(primary, 0.25)
-               : darken(primary, 0.12);
-
-            const theme: MezonTheme = {
-               name: 'custom',
-               tokens: {
-                  primaryColor: primary,
-                  hoverColor,
-               },
-            };
-
-            this.config.theme = theme;
-            return;
-         }
-
-         const registeredTheme = ThemeRegistry.get(themeInput);
-
-         if (!registeredTheme) {
-            console.warn(`Theme "${themeInput}" not found`);
-            return;
-         }
-
-         this.config.theme = registeredTheme;
+         this.parseTheme(this.getAttribute('theme')!.trim());
       }
 
       if (this.hasAttribute('custom-class')) {
@@ -114,6 +85,38 @@ export class MezonChatElement extends HTMLElement {
       if (this.hasAttribute('icon-header')) {
          this.config.iconHeader = this.getAttribute('icon-header')!;
       }
+   }
+
+   private parseTheme(themeInput: string): void {
+      if (!themeInput) return;
+
+      if (IsHexColor(themeInput)) {
+         const primary = NormalizeHex(themeInput);
+
+         const hoverColor = isLight(primary)
+            ? darken(primary, 0.25)
+            : darken(primary, 0.12);
+
+         const theme: MezonTheme = {
+            name: 'custom',
+            tokens: {
+               primaryColor: primary,
+               hoverColor,
+            },
+         };
+
+         this.config.theme = theme;
+         return;
+      }
+
+      const registeredTheme = ThemeRegistry.get(themeInput);
+
+      if (!registeredTheme) {
+         console.warn(`Theme "${themeInput}" not found`);
+         return;
+      }
+
+      this.config.theme = registeredTheme;
    }
 
    private hasRequiredConfig(): boolean {
