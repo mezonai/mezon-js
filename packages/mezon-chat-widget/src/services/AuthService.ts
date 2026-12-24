@@ -51,6 +51,7 @@ export class AuthService implements IAuthService {
             token: session.token,
             refresh_token: session.refresh_token,
             api_url: (session as any).api_url || '',
+            ws_url: (session as any).ws_url || '',
             user_id: result.user.user_id,
             username: result.user.username,
             name: result.user.name,
@@ -102,6 +103,7 @@ export class AuthService implements IAuthService {
             token: sessionData.token,
             refresh_token: sessionData.refresh_token,
             api_url: sessionData.api_url,
+            ws_url: sessionData.ws_url,
             user_id: sessionData.user_id,
             serverkey: DEFAULT_SERVER_KEY,
          });
