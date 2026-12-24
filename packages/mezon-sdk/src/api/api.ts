@@ -825,6 +825,8 @@ export interface ClanUserList {
   cursor: string;
   /** clan id */
   clan_id: string;
+  total_count: number;
+  has_more: boolean;
 }
 
 /** A single user-role pair. */
@@ -4360,6 +4362,7 @@ export interface GetPollResponse {
   voter_details: PollVoterDetail[];
 }
 
+/** Deprecated: kept for backwards compatibility with ListDataSocket. */
 export interface ListUserOnlineRequest {
   clan_id: string;
   limit: number;
@@ -4483,10 +4486,12 @@ export interface SfuBreakoutMergeRequest {
 
 export interface DMSetting {
   only_friends_dm: boolean;
+  allow_find_me: boolean;
 }
 
 export interface UpdateDMSettingRequest {
   only_friends_dm: boolean;
+  allow_find_me: boolean | undefined;
 }
 
 /** Success body is NoParams. Failures use status codes. */
@@ -9275,7 +9280,7 @@ export const ChannelAttachmentList = {
 };
 
 function createBaseClanUserList(): ClanUserList {
-  return { clan_users: [], cursor: "", clan_id: "0" };
+  return { clan_users: [], cursor: "", clan_id: "0", total_count: 0, has_more: false };
 }
 
 export const ClanUserList = {
@@ -9288,6 +9293,12 @@ export const ClanUserList = {
     }
     if (message.clan_id !== "0") {
       writer.uint32(24).int64(message.clan_id);
+    }
+    if (message.total_count !== 0) {
+      writer.uint32(32).int32(message.total_count);
+    }
+    if (message.has_more !== false) {
+      writer.uint32(40).bool(message.has_more);
     }
     return writer;
   },
@@ -9320,6 +9331,20 @@ export const ClanUserList = {
 
           message.clan_id = longToString(reader.int64() as Long);
           continue;
+        case 4:
+          if (tag !== 32) {
+            break;
+          }
+
+          message.total_count = reader.int32();
+          continue;
+        case 5:
+          if (tag !== 40) {
+            break;
+          }
+
+          message.has_more = reader.bool();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -9336,6 +9361,8 @@ export const ClanUserList = {
         : [],
       cursor: isSet(object.cursor) ? globalThis.String(object.cursor) : "",
       clan_id: isSet(object.clan_id) ? globalThis.String(object.clan_id) : "0",
+      total_count: isSet(object.total_count) ? globalThis.Number(object.total_count) : 0,
+      has_more: isSet(object.has_more) ? globalThis.Boolean(object.has_more) : false,
     };
   },
 
@@ -9350,6 +9377,12 @@ export const ClanUserList = {
     if (message.clan_id !== "0") {
       obj.clan_id = message.clan_id;
     }
+    if (message.total_count !== 0) {
+      obj.total_count = Math.round(message.total_count);
+    }
+    if (message.has_more !== false) {
+      obj.has_more = message.has_more;
+    }
     return obj;
   },
 
@@ -9361,6 +9394,8 @@ export const ClanUserList = {
     message.clan_users = object.clan_users?.map((e) => ClanUserList_ClanUser.fromPartial(e)) || [];
     message.cursor = object.cursor ?? "";
     message.clan_id = object.clan_id ?? "0";
+    message.total_count = object.total_count ?? 0;
+    message.has_more = object.has_more ?? false;
     return message;
   },
 };
@@ -48227,13 +48262,16 @@ export const SfuBreakoutMergeRequest = {
 };
 
 function createBaseDMSetting(): DMSetting {
-  return { only_friends_dm: false };
+  return { only_friends_dm: false, allow_find_me: false };
 }
 
 export const DMSetting = {
   encode(message: DMSetting, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
     if (message.only_friends_dm !== false) {
       writer.uint32(8).bool(message.only_friends_dm);
+    }
+    if (message.allow_find_me !== false) {
+      writer.uint32(16).bool(message.allow_find_me);
     }
     return writer;
   },
@@ -48252,6 +48290,13 @@ export const DMSetting = {
 
           message.only_friends_dm = reader.bool();
           continue;
+        case 2:
+          if (tag !== 16) {
+            break;
+          }
+
+          message.allow_find_me = reader.bool();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -48262,13 +48307,19 @@ export const DMSetting = {
   },
 
   fromJSON(object: any): DMSetting {
-    return { only_friends_dm: isSet(object.only_friends_dm) ? globalThis.Boolean(object.only_friends_dm) : false };
+    return {
+      only_friends_dm: isSet(object.only_friends_dm) ? globalThis.Boolean(object.only_friends_dm) : false,
+      allow_find_me: isSet(object.allow_find_me) ? globalThis.Boolean(object.allow_find_me) : false,
+    };
   },
 
   toJSON(message: DMSetting): unknown {
     const obj: any = {};
     if (message.only_friends_dm !== false) {
       obj.only_friends_dm = message.only_friends_dm;
+    }
+    if (message.allow_find_me !== false) {
+      obj.allow_find_me = message.allow_find_me;
     }
     return obj;
   },
@@ -48279,18 +48330,22 @@ export const DMSetting = {
   fromPartial<I extends Exact<DeepPartial<DMSetting>, I>>(object: I): DMSetting {
     const message = createBaseDMSetting();
     message.only_friends_dm = object.only_friends_dm ?? false;
+    message.allow_find_me = object.allow_find_me ?? false;
     return message;
   },
 };
 
 function createBaseUpdateDMSettingRequest(): UpdateDMSettingRequest {
-  return { only_friends_dm: false };
+  return { only_friends_dm: false, allow_find_me: undefined };
 }
 
 export const UpdateDMSettingRequest = {
   encode(message: UpdateDMSettingRequest, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
     if (message.only_friends_dm !== false) {
       writer.uint32(8).bool(message.only_friends_dm);
+    }
+    if (message.allow_find_me !== undefined) {
+      BoolValue.encode({ value: message.allow_find_me! }, writer.uint32(18).fork()).ldelim();
     }
     return writer;
   },
@@ -48309,6 +48364,13 @@ export const UpdateDMSettingRequest = {
 
           message.only_friends_dm = reader.bool();
           continue;
+        case 2:
+          if (tag !== 18) {
+            break;
+          }
+
+          message.allow_find_me = BoolValue.decode(reader, reader.uint32()).value;
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -48319,13 +48381,19 @@ export const UpdateDMSettingRequest = {
   },
 
   fromJSON(object: any): UpdateDMSettingRequest {
-    return { only_friends_dm: isSet(object.only_friends_dm) ? globalThis.Boolean(object.only_friends_dm) : false };
+    return {
+      only_friends_dm: isSet(object.only_friends_dm) ? globalThis.Boolean(object.only_friends_dm) : false,
+      allow_find_me: isSet(object.allow_find_me) ? Boolean(object.allow_find_me) : undefined,
+    };
   },
 
   toJSON(message: UpdateDMSettingRequest): unknown {
     const obj: any = {};
     if (message.only_friends_dm !== false) {
       obj.only_friends_dm = message.only_friends_dm;
+    }
+    if (message.allow_find_me !== undefined) {
+      obj.allow_find_me = message.allow_find_me;
     }
     return obj;
   },
@@ -48336,6 +48404,7 @@ export const UpdateDMSettingRequest = {
   fromPartial<I extends Exact<DeepPartial<UpdateDMSettingRequest>, I>>(object: I): UpdateDMSettingRequest {
     const message = createBaseUpdateDMSettingRequest();
     message.only_friends_dm = object.only_friends_dm ?? false;
+    message.allow_find_me = object.allow_find_me ?? undefined;
     return message;
   },
 };

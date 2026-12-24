@@ -66,6 +66,9 @@ describe("mezon-sdk protocol parity and CDN signature", () => {
   it("keeps ApiNameEnum aligned with canonical indexes 0..222", () => {
     expect(ApiNameEnum.ListChannelDescs).toBe(0);
     expect(ApiNameEnum.ListQuickMenuAccess).toBe(12);
+    expect(ApiNameEnum.ListChannelVoiceUsers).toBe(44);
+    expect((ApiNameEnum as unknown as Record<string, unknown>).ListUserOnline).toBeUndefined();
+    expect(ApiNameEnum.ListNotifications).toBe(46);
     expect(ApiNameEnum.GenerateMeetToken).toBe(165);
     expect(ApiNameEnum.GenerateCDNSignature).toBe(212);
     expect(ApiNameEnum.GetStreamPlayback).toBe(213);

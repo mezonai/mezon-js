@@ -137,7 +137,6 @@ import {
   ApiListOnboardingResponse,
   ApiListOnboardingStepResponse,
   ApiListUserActivity,
-  ApiListUserOnlineResponse,
   ApiLoginIDResponse,
   ApiLoginRequest,
   ApiMarkAsReadRequest,
@@ -298,8 +297,8 @@ enum ApiNameEnum {
   ListChannelUsers,
   ListChannelAttachment,
   ListChannelVoiceUsers,
-  ListUserOnline,
-  ListNotifications,
+  // Index 45 reserved (ListUserOnline removed)
+  ListNotifications = 46,
   ListChannelUsersUC,
   ListWebhookByChannelId,
   GetPermissionByRoleIdChannelId,
@@ -2727,45 +2726,6 @@ export class MezonTransport {
         return tsproto.ListChannelBadgeCountResponse.decode(
           response.message
         ) as ApiListChannelBadgeCountResponse;
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(
-          () => reject(new Error("Request timed out.")),
-          this.timeoutMs
-        )
-      ),
-    ]);
-  }
-
-  /** Paged list of online users in a clan (HTTP counterpart to socket ListUserOnline). */
-  listUserOnline(
-    clanId: string,
-    limit?: number,
-    page?: number,
-    options = {}
-  ): Promise<ApiListUserOnlineResponse> {
-    const urlPath = "/mezon.api.Mezon/ListUserOnline";
-
-    const bodyWriter = tsproto.ListUserOnlineRequest.encode(
-      tsproto.ListUserOnlineRequest.fromPartial({
-        clan_id: clanId,
-        limit: limit ?? 0,
-        page: page ?? 0,
-      })
-    );
-    const encodedBody = bodyWriter.finish();
-
-    const fetchOptions = buildFetchOptions("POST", options, "");
-    fetchOptions.body = encodedBody;
-
-    return Promise.race([
-      this.send({ urlPath, fetchOptions }).then(async (response) => {
-        if (response.code != 0) {
-          throw response;
-        }
-        return tsproto.ListUserOnlineResponse.decode(
-          response.message
-        ) as ApiListUserOnlineResponse;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

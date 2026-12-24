@@ -44,8 +44,8 @@ export enum ApiNameEnum {
   ListChannelUsers,
   ListChannelAttachment,
   ListChannelVoiceUsers,
-  ListUserOnline,
-  ListNotifications,
+  // Index 45 reserved (ListUserOnline removed)
+  ListNotifications = 46,
   ListChannelUsersUC,
   ListWebhookByChannelId,
   GetPermissionByRoleIdChannelId,

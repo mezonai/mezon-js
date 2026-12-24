@@ -24,7 +24,6 @@ import {
   ApiDeleteRoleRequest,
   ApiClanDescList,
   ApiListChannelBadgeCountResponse,
-  ApiListUserOnlineResponse,
   ApiCreateClanDescRequest,
   ApiClanDesc,
   ApiCategoryDesc,
@@ -2527,6 +2526,8 @@ export class Client {
           clan_users: [],
           cursor: response.cursor,
           clan_id: response.clan_id,
+          total_count: response.total_count,
+          has_more: response.has_more,
         };
 
         if (response.clan_users == null) {
@@ -2718,28 +2719,6 @@ export class Client {
       .listChannelBadgeCount(clanId, limit, page)
       .then((response: ApiListChannelBadgeCountResponse) => ({
         channeldesc: response.channeldesc ?? [],
-        total_count: response.total_count,
-      }));
-  }
-
-  /** Paged online users in a clan (HTTP). */
-  async listUserOnline(
-    session: ApiSession,
-    clanId: string,
-    limit?: number,
-    page?: number
-  ): Promise<ApiListUserOnlineResponse> {
-    if (
-      this.autoFallbackHttp &&
-      this._connectionState !== ConnectionState.CONNECTED
-    ) {
-      await this.transport.setFallbackSession(session);
-    }
-
-    return this.transport
-      .listUserOnline(clanId, limit, page)
-      .then((response: ApiListUserOnlineResponse) => ({
-        users: response.users ?? [],
         total_count: response.total_count,
       }));
   }
