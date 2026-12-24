@@ -9,6 +9,7 @@ export class OAuthHandler {
   private config: MezonLightChatConfig;
   private popup: Window | null = null;
   private popupWatcher: number | undefined;
+  private blockedAuthUrl: string | null = null;
   private pendingLogin: {
     resolve: (result: LoginResult) => void;
     reject: (error: unknown) => void;
@@ -40,23 +41,14 @@ export class OAuthHandler {
       const full = this.config.apiBaseUrl.replace(/\/+$/, '') + '/' + oauthPath.replace(/^\/+/, ''); 
       const url = new URL(full).toString();
 
-      const width = 500;
-      const height = 600;
-      const left = (window.screen.width / 2) - (width / 2);
-      const top = (window.screen.height / 2) - (height / 2);
+      this.pendingLogin = { resolve, reject };
 
-      const popup = window.open(
-        '',
-        '_blank',
-        `width=${width},height=${height},top=${top},left=${left}`
-      );
-      if (!popup) {
-        reject(new Error('The login popup was blocked by the browser'));
+      if (this.blockedAuthUrl) {
+        const authUrl = this.blockedAuthUrl;
+        this.blockedAuthUrl = null;
+        this.openPopup(authUrl);
         return;
       }
-      this.popup = popup;
-      this.pendingLogin = { resolve, reject };
-      this.watchPopup(popup);
 
       fetch(url)
         .then(res => res.json())
@@ -67,7 +59,7 @@ export class OAuthHandler {
           if (!data?.url) {
             throw new Error('The auth URL response has no url');
           }
-          popup.location.href = data.url;
+          this.openPopup(data.url);
         })
         .catch(err => {
           if (epoch !== this.authEpoch) {
@@ -77,12 +69,30 @@ export class OAuthHandler {
           if (this.config.onError) {
             this.config.onError(err);
           }
-          this.releasePopup();
-          popup.close();
           this.pendingLogin = null;
           reject(err);
         });
     });
+  }
+
+  private openPopup(authUrl: string): void {
+    const width = 500;
+    const height = 600;
+    const left = (window.screen.width / 2) - (width / 2);
+    const top = (window.screen.height / 2) - (height / 2);
+
+    this.popup = window.open(
+      authUrl,
+      '_blank',
+      `width=${width},height=${height},top=${top},left=${left}`
+    );
+    if (!this.popup) {
+      this.blockedAuthUrl = authUrl;
+      this.pendingLogin?.reject(new Error('The login popup was blocked by the browser, click again to open it'));
+      this.pendingLogin = null;
+      return;
+    }
+    this.watchPopup(this.popup);
   }
 
   private watchPopup(popup: Window): void {
