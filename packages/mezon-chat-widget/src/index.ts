@@ -3,6 +3,7 @@ import { ChatWidget } from './components/ChatWidget';
 import { OAuthHandler } from './components/OAuthHandler';
 // @ts-ignore
 import './MezonChatElement';
+import { StorageService } from './services/StorageService';
 import styles from './styles/widget.css';
 import './themes/index';
 import { MezonLightChatConfig } from './types';
@@ -13,6 +14,7 @@ export class MezonLightChat {
    private launcher: ChatLauncher | null = null;
    private container: HTMLElement | null = null;
    private oauthHandler: OAuthHandler | null = null;
+   private sessionEpoch: number = 0;
 
    constructor(config: MezonLightChatConfig) {
       this.config = {
@@ -60,13 +62,22 @@ export class MezonLightChat {
    private async handleLoginRequest(): Promise<void> {
       if (!this.oauthHandler) return;
 
+      const epoch = this.sessionEpoch;
+      const widget = this.widget;
+
       try {
          const result = await this.oauthHandler.login();
+         if (epoch !== this.sessionEpoch || !widget || this.widget !== widget) {
+            return;
+         }
          if (result) {
             const { client, user } = result;
-            this.widget?.handleLoginSuccess(client, user);
+            await widget.handleLoginSuccess(client, user);
          }
       } catch (error) {
+         if (epoch !== this.sessionEpoch) {
+            return;
+         }
          if (this.config.onError) {
             this.config.onError(error as Error);
          }
@@ -120,9 +131,10 @@ export class MezonLightChat {
    }
 
    public logout(): void {
-      this.oauthHandler?.logout();
+      this.sessionEpoch++;
       if (this.widget && this.container) {
          this.widget.destroy();
+         new StorageService().clear();
          this.widget = new ChatWidget(
             this.config,
             () => this.handleLoginRequest(),
@@ -134,13 +146,22 @@ export class MezonLightChat {
             this.widget.getContainer(),
             this.launcher?.getButton() || null,
          );
+      } else {
+         this.widget?.destroy();
+         new StorageService().clear();
       }
+      this.oauthHandler?.logout();
    }
 
    public destroy(): void {
+      this.sessionEpoch++;
+      this.oauthHandler?.cancelPendingLogin();
       this.widget?.destroy();
+      this.widget = null;
       this.launcher?.destroy();
+      this.launcher = null;
       this.container?.remove();
+      this.container = null;
 
       const styleEl = document.getElementById('mezon-light-chat-styles');
       styleEl?.remove();

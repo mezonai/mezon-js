@@ -25,6 +25,7 @@ type ErrorHandler = (error: Error) => void;
 export class ChatService implements IChatService {
    private client: LightClient;
    private socket: LightSocket | null = null;
+   private connectingSocket: LightSocket | null = null;
    private currentChannelId: string | null = null;
    private processedMessageIds: Set<string> = new Set();
    private messageHandlers: Set<MessageHandler> = new Set();
@@ -41,10 +42,12 @@ export class ChatService implements IChatService {
          return;
       }
 
-      try {
-         this.socket = new LightSocket(this.client, this.client.getSession());
+      const socket = new LightSocket(this.client, this.client.getSession());
+      this.socket = socket;
+      this.connectingSocket = socket;
 
-         await this.socket.connect({
+      try {
+         await socket.connect({
             onError: (err) => {
                console.error('[ChatService] Socket error:', err);
                this.notifyError(
@@ -53,11 +56,28 @@ export class ChatService implements IChatService {
             },
          });
 
-         this.socket.setChannelMessageHandler((msg: SDKChannelMessage) => {
+         if (this.connectingSocket === socket) {
+            this.connectingSocket = null;
+         }
+
+         if (this.socket !== socket) {
+            socket.disconnect();
+            return;
+         }
+
+         socket.setChannelMessageHandler((msg: SDKChannelMessage) => {
             this.handleIncomingMessage(msg);
          });
 
       } catch (error) {
+         if (this.connectingSocket === socket) {
+            this.connectingSocket = null;
+         }
+         if (this.socket !== socket) {
+            socket.disconnect();
+            return;
+         }
+         this.socket = null;
          console.error('[ChatService] Connection failed:', error);
          this.notifyError(
             error instanceof Error ? error : new Error(String(error)),
@@ -68,8 +88,11 @@ export class ChatService implements IChatService {
 
    disconnect(): void {
       if (this.socket) {
-         this.socket.disconnect();
+         const socket = this.socket;
          this.socket = null;
+         if (this.connectingSocket !== socket) {
+            socket.disconnect();
+         }
       }
       this.currentChannelId = null;
    }

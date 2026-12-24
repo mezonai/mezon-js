@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import chatIconSvg from '../icons/chat-icon.svg';
 import closeIconSvg from '../icons/close-icon.svg';
+import { sanitizeSvgIcon } from './sanitizeSvgIcon';
 
 export class ChatLauncher {
    private button!: HTMLButtonElement;
@@ -29,13 +30,12 @@ export class ChatLauncher {
    }
 
    private setIcon(icon: string): void {
-      this.button.innerHTML = '';
+      this.button.replaceChildren();
 
       if (/<svg[\s>]/i.test(icon)) {
-         const wrapper = document.createElement('span');
-         wrapper.innerHTML = icon;
+         const svg = sanitizeSvgIcon(icon);
+         if (!svg) return;
 
-         const svg = wrapper.firstElementChild as SVGElement;
          svg.classList.add(
             'mlc-launcher-icon',
             this.isOpen ? 'is-close' : 'is-chat',

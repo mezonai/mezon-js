@@ -80,6 +80,8 @@ import {
   ApiListJoinPendingResponse,
   ApiReviewJoinPendingRequest,
   ApiReviewJoinPendingResponse,
+  ApiListVoiceJoinWaitingRequest,
+  ApiListVoiceJoinWaitingResponse,
   ApiReviewVoiceJoinRequest,
   ApiReviewVoiceJoinResponse,
   VoiceJoinWaitingEvent,
@@ -87,6 +89,13 @@ import {
   ApiUserDecoration,
   ApiUserDecorationList,
   UserDecorationUpdatedEvent,
+  ApiClanBadgeRef,
+  ApiClanBadgeSet,
+  ApiClanBadgeSetList,
+  ApiUpdateClanBadgesRequest,
+  ClanBadgesUpdatedEvent,
+  ApiQuickReactionSetting,
+  ApiUpdateQuickReactionSettingRequest,
   ApiPinMessageRequest,
   ApiPinMessagesList,
   ApiDeleteChannelDescRequest,
@@ -183,6 +192,7 @@ import {
   ApiUpdateRoleOrderRequest,
   ApiGenerateMezonMeetResponse,
   ApiGenerateMeetTokenExternalResponse,
+  ApiGetMeetJoinStatusResponse,
   ApiUpdateClanOrderRequest,
   ApiMessage2InboxRequest,
   ApiListClanDiscover,
@@ -754,6 +764,14 @@ export class Client {
             } else if (message.user_decoration_updated_event) {
               this.onuserdecorationupdated(
                 <UserDecorationUpdatedEvent>message.user_decoration_updated_event
+              );
+            } else if (message.clan_badges_updated_event) {
+              this.onclanbadgesupdated(
+                <ClanBadgesUpdatedEvent>message.clan_badges_updated_event
+              );
+            } else if (message.quick_reaction_setting_event) {
+              this.onquickreactionsettingupdated(
+                <ApiQuickReactionSetting>message.quick_reaction_setting_event
               );
             } else if (message.pong) {
               if (this.verbose && typeof console !== "undefined") {
@@ -1362,6 +1380,18 @@ export class Client {
   ) {
     if (this.verbose && typeof console !== "undefined") {
       console.log(user_decoration_updated_event);
+    }
+  }
+
+  onclanbadgesupdated(set: ClanBadgesUpdatedEvent) {
+    if (this.verbose && typeof console !== "undefined") {
+      console.log(set);
+    }
+  }
+
+  onquickreactionsettingupdated(setting: ApiQuickReactionSetting) {
+    if (this.verbose && typeof console !== "undefined") {
+      console.log(setting);
     }
   }
 
@@ -2479,7 +2509,9 @@ export class Client {
   /** List a channel's users. */
   async listClanUsers(
     session: ApiSession,
-    clanId: string
+    clanId: string,
+    limit?: number,
+    page?: number
   ): Promise<ApiClanUserList> {
     if (
       this.autoFallbackHttp &&
@@ -2489,7 +2521,7 @@ export class Client {
     }
 
     return this.transport
-      .listClanUsers(clanId)
+      .listClanUsers(clanId, limit, page)
       .then((response: ApiClanUserList) => {
         const result: ApiClanUserList = {
           clan_users: [],
@@ -2799,7 +2831,7 @@ export class Client {
     session: ApiSession,
     roleId: string,
     limit?: number,
-    cursor?: string
+    page?: number
   ): Promise<ApiRoleUserList> {
     if (
       this.autoFallbackHttp &&
@@ -2809,7 +2841,7 @@ export class Client {
     }
 
     return this.transport
-      .listRoleUsers(roleId, limit, cursor)
+      .listRoleUsers(roleId, limit, page)
       .then((response: ApiRoleUserList) => {
         return Promise.resolve(response);
       });
@@ -3759,6 +3791,20 @@ export class Client {
     return this.transport.reviewVoiceJoin(request);
   }
 
+  async listVoiceJoinWaiting(
+    session: ApiSession,
+    request: ApiListVoiceJoinWaitingRequest
+  ): Promise<ApiListVoiceJoinWaitingResponse> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.listVoiceJoinWaiting(request);
+  }
+
   async listUserDecorations(
     session: ApiSession,
     userIds: string[],
@@ -3777,7 +3823,9 @@ export class Client {
   async updateUserDecoration(
     session: ApiSession,
     frame: number,
-    showProBadge?: boolean
+    showProBadge?: boolean,
+    clanBadge?: ApiClanBadgeRef | null,
+    profileClanBadges?: ApiClanBadgeRef[]
   ): Promise<ApiUserDecoration> {
     if (
       this.autoFallbackHttp &&
@@ -3786,7 +3834,67 @@ export class Client {
       await this.transport.setFallbackSession(session);
     }
 
-    return this.transport.updateUserDecoration(frame, showProBadge);
+    return this.transport.updateUserDecoration(
+      frame,
+      showProBadge,
+      clanBadge,
+      profileClanBadges
+    );
+  }
+
+  async listClanBadges(
+    session: ApiSession,
+    clanIds: string[]
+  ): Promise<ApiClanBadgeSetList> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.listClanBadges(clanIds);
+  }
+
+  async updateClanBadges(
+    session: ApiSession,
+    request: ApiUpdateClanBadgesRequest
+  ): Promise<ApiClanBadgeSet> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateClanBadges(request);
+  }
+
+  async getQuickReactionSetting(
+    session: ApiSession
+  ): Promise<ApiQuickReactionSetting> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.getQuickReactionSetting();
+  }
+
+  async updateQuickReactionSetting(
+    session: ApiSession,
+    request: ApiUpdateQuickReactionSettingRequest
+  ): Promise<ApiQuickReactionSetting> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
+
+    return this.transport.updateQuickReactionSetting(request);
   }
 
   /** */
@@ -5903,13 +6011,25 @@ export class Client {
     token: string,
     username?: string,
     metadata?: string,
-    isGuest?: boolean
+    isGuest?: boolean,
+    session?: ApiSession
   ): Promise<ApiGenerateMeetTokenExternalResponse> {
+    const bearer = session?.session_id || session?.token;
+    const options = bearer
+      ? { headers: { Authorization: "Bearer " + bearer } }
+      : {};
     return this.transport
-      .generateMeetTokenExternal(token, username, metadata, isGuest)
+      .generateMeetTokenExternal(token, username, metadata, isGuest, options)
       .then((response: ApiGenerateMeetTokenExternalResponse) => {
         return Promise.resolve(response);
       });
+  }
+
+  async getMeetJoinStatus(
+    token: string,
+    guestUserId: string
+  ): Promise<ApiGetMeetJoinStatusResponse> {
+    return this.transport.getMeetJoinStatus(token, guestUserId);
   }
 
   async removeMezonMeetParticipant(

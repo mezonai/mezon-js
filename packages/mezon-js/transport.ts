@@ -98,13 +98,22 @@ import {
   ApiListJoinPendingResponse,
   ApiReviewJoinPendingRequest,
   ApiReviewJoinPendingResponse,
+  ApiListVoiceJoinWaitingRequest,
+  ApiListVoiceJoinWaitingResponse,
   ApiReviewVoiceJoinRequest,
   ApiReviewVoiceJoinResponse,
   ApiUserDecoration,
   ApiUserDecorationList,
+  ApiClanBadgeRef,
+  ApiClanBadgeSet,
+  ApiClanBadgeSetList,
+  ApiUpdateClanBadgesRequest,
+  ApiQuickReactionSetting,
+  ApiUpdateQuickReactionSettingRequest,
   ApiGenerateClanWebhookRequest,
   ApiGenerateClanWebhookResponse,
   ApiGenerateMeetTokenExternalResponse,
+  ApiGetMeetJoinStatusResponse,
   ApiGenerateMeetTokenRequest,
   ApiGenerateMeetTokenResponse,
   ApiGenerateMezonMeetResponse,
@@ -476,6 +485,12 @@ enum ApiNameEnum {
   ReviewVoiceJoin,
   ListUserDecorations,
   UpdateUserDecoration,
+  UpdateThreadPrivate,
+  GetQuickReactionSetting,
+  UpdateQuickReactionSetting,
+  ListClanBadges,
+  UpdateClanBadges,
+  ListVoiceJoinWaiting,
 }
 
 export interface MezonTransportHandlers {
@@ -3065,7 +3080,12 @@ export class MezonTransport {
   }
 
   /** List all users that are part of a clan. */
-  listClanUsers(clanId: string, options = {}): Promise<ApiClanUserList> {
+  listClanUsers(
+    clanId: string,
+    limit?: number,
+    page?: number,
+    options = {}
+  ): Promise<ApiClanUserList> {
     if (clanId === null || clanId === undefined) {
       throw new Error(
         "'clanId' is a required parameter but is null or undefined."
@@ -3074,7 +3094,11 @@ export class MezonTransport {
     const urlPath = "/mezon.api.Mezon/ListClanUsers";
 
     const bodyWriter = tsproto.ListClanUsersRequest.encode(
-      tsproto.ListClanUsersRequest.fromPartial({ clan_id: clanId })
+      tsproto.ListClanUsersRequest.fromPartial({
+        clan_id: clanId,
+        limit: limit,
+        page: page,
+      })
     );
     const encodedBody = bodyWriter.finish();
 
@@ -3985,6 +4009,42 @@ export class MezonTransport {
     ]);
   }
 
+  listVoiceJoinWaiting(
+    body: ApiListVoiceJoinWaitingRequest,
+    options = {}
+  ): Promise<ApiListVoiceJoinWaitingResponse> {
+    if (body === null || body === undefined) {
+      throw new Error(
+        "'body' is a required parameter but is null or undefined."
+      );
+    }
+    const urlPath = "/mezon.api.Mezon/ListVoiceJoinWaiting";
+    const bodyWriter = tsproto.ListVoiceJoinWaitingRequest.encode(
+      tsproto.ListVoiceJoinWaitingRequest.fromPartial(body)
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.ListVoiceJoinWaitingResponse.decode(
+          response.message
+        ) as ApiListVoiceJoinWaitingResponse;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
   listUserDecorations(
     userIds: string[],
     clanId?: string,
@@ -4023,6 +4083,8 @@ export class MezonTransport {
   updateUserDecoration(
     frame: number,
     showProBadge?: boolean,
+    clanBadge?: ApiClanBadgeRef | null,
+    profileClanBadges?: ApiClanBadgeRef[],
     options = {}
   ): Promise<ApiUserDecoration> {
     const urlPath = "/mezon.api.Mezon/UpdateUserDecoration";
@@ -4030,6 +4092,9 @@ export class MezonTransport {
       tsproto.UpdateUserDecorationRequest.fromPartial({
         frame,
         show_pro_badge: showProBadge,
+        clan_badge:
+          clanBadge === null ? { clan_id: "0", badge_id: "0" } : clanBadge,
+        profile_clan_badges: profileClanBadges && { refs: profileClanBadges },
       })
     );
     const encodedBody = bodyWriter.finish();
@@ -4045,6 +4110,135 @@ export class MezonTransport {
         return tsproto.UserDecoration.decode(
           response.message
         ) as ApiUserDecoration;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  listClanBadges(
+    clanIds: string[],
+    options = {}
+  ): Promise<ApiClanBadgeSetList> {
+    const urlPath = "/mezon.api.Mezon/ListClanBadges";
+    const bodyWriter = tsproto.ListClanBadgesRequest.encode(
+      tsproto.ListClanBadgesRequest.fromPartial({
+        clan_ids: clanIds ?? [],
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.ClanBadgeSetList.decode(
+          response.message
+        ) as ApiClanBadgeSetList;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  updateClanBadges(
+    body: ApiUpdateClanBadgesRequest,
+    options = {}
+  ): Promise<ApiClanBadgeSet> {
+    const urlPath = "/mezon.api.Mezon/UpdateClanBadges";
+    const bodyWriter = tsproto.UpdateClanBadgesRequest.encode(
+      tsproto.UpdateClanBadgesRequest.fromPartial({
+        clan_id: body.clan_id,
+        badges: (body.badges ?? []).map((badge) => ({
+          id: badge.id ?? "0",
+          name: badge.name,
+          icon: badge.icon,
+          color: badge.color,
+        })),
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.ClanBadgeSet.decode(
+          response.message
+        ) as ApiClanBadgeSet;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  getQuickReactionSetting(options = {}): Promise<ApiQuickReactionSetting> {
+    const urlPath = "/mezon.api.Mezon/GetQuickReactionSetting";
+    const fetchOptions = buildFetchOptions("POST", options, "");
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.QuickReactionSetting.decode(
+          response.message
+        ) as ApiQuickReactionSetting;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  updateQuickReactionSetting(
+    body: ApiUpdateQuickReactionSettingRequest,
+    options = {}
+  ): Promise<ApiQuickReactionSetting> {
+    const urlPath = "/mezon.api.Mezon/UpdateQuickReactionSetting";
+    const bodyWriter = tsproto.QuickReactionSetting.encode(
+      tsproto.QuickReactionSetting.fromPartial({
+        enabled: body.enabled,
+        emoji_id: body.emoji_id,
+        emoji_shortname: body.emoji_shortname,
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.QuickReactionSetting.decode(
+          response.message
+        ) as ApiQuickReactionSetting;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(
@@ -5850,7 +6044,7 @@ export class MezonTransport {
   listRoleUsers(
     roleId: string,
     limit?: number,
-    cursor?: string,
+    page?: number,
     options = {}
   ): Promise<ApiRoleUserList> {
     if (roleId === null || roleId === undefined) {
@@ -5864,7 +6058,7 @@ export class MezonTransport {
       tsproto.ListRoleUsersRequest.fromPartial({
         role_id: roleId,
         limit: limit,
-        cursor: cursor,
+        page: page,
       })
     );
     const encodedBody = bodyWriter.finish();
@@ -8215,6 +8409,49 @@ export class MezonTransport {
         return tsproto.GenerateMeetTokenExternalResponse.decode(
           new Uint8Array(buffer)
         ) as ApiGenerateMeetTokenExternalResponse;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  getMeetJoinStatus(
+    token: string,
+    guestUserId: string,
+    options = {}
+  ): Promise<ApiGetMeetJoinStatusResponse> {
+    if (token === null || token === undefined) {
+      throw new Error(
+        "'token' is a required parameter but is null or undefined."
+      );
+    }
+    const urlPath = "/v2/meet/external/{token}/status".replace(
+      "{token}",
+      encodeURIComponent(String(token))
+    );
+    const queryParams = new Map<string, any>();
+
+    const bodyJson = JSON.stringify({ guest_user_id: guestUserId });
+
+    const fullUrl = this.buildFullUrl(this.basePath, urlPath, queryParams);
+    const fetchOptions = buildFetchOptions("POST", options, bodyJson);
+
+    fetchOptions.headers["Accept"] = "application/x-protobuf";
+    fetchOptions.headers["Content-Type"] = "application/json";
+
+    return Promise.race([
+      fetch(fullUrl, fetchOptions).then(async (response) => {
+        if (!response.ok) {
+          throw response;
+        }
+        const buffer = await response.arrayBuffer();
+        return tsproto.GetMeetJoinStatusResponse.decode(
+          new Uint8Array(buffer)
+        ) as ApiGetMeetJoinStatusResponse;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

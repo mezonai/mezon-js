@@ -1965,6 +1965,7 @@ export interface ApiAccount {
   password_setted?: boolean;
   // Mezon Pro subscriber
   pro_plan?: boolean;
+  short_url?: string;
 }
 
 /** Send a app token to the server. Used with authenticate/link/unlink. */
@@ -3047,6 +3048,7 @@ export interface ApiGenerateMezonMeetResponse {
   creator_id?: string;
   //
   event_id?: string;
+  short_url?: string;
 }
 
 /**  */
@@ -3058,6 +3060,19 @@ export interface ApiGenerateMeetTokenExternalResponse {
   //
   guest_access_token?: string;
   //
+  url?: string;
+}
+
+export enum MeetJoinStatus {
+  WAITING = 0,
+  APPROVED = 1,
+  DECLINED = 2,
+  EXPIRED = 3,
+}
+
+export interface ApiGetMeetJoinStatusResponse {
+  status?: MeetJoinStatus;
+  token?: string;
   url?: string;
 }
 
@@ -3147,6 +3162,7 @@ export interface ApiInviteUserRes {
   is_community: boolean;
   // true when the clan requires approval and the invite created a pending join request instead of joining
   join_pending?: boolean;
+  short_url?: string;
 }
 
 /** Add link invite users to. */
@@ -3165,6 +3181,8 @@ export interface ApiLinkInviteUser {
   id?: string;
   //
   invite_link?: string;
+  expiry_time_seconds?: number;
+  short_url?: string;
 }
 
 /** Add link invite users to. */
@@ -4123,11 +4141,13 @@ export interface ApiGetOverrideEveryoneChannelResponse {
 /** User preference for who may start a new DM with this account. */
 export interface ApiDMSetting {
   only_friends_dm?: boolean;
+  allow_find_me?: boolean;
 }
 
 /** Update the current user's DM privacy setting. */
 export interface ApiUpdateDMSettingRequest {
   only_friends_dm?: boolean;
+  allow_find_me?: boolean;
 }
 
 /** Redeem a Pro plan coupon. clan_id "0" unlocks the current user; a clan id unlocks that clan. */
@@ -4176,6 +4196,23 @@ export interface ApiReviewJoinPendingResponse {
   approved?: boolean;
 }
 
+export interface ApiVoiceJoinWaitingUser {
+  user_id?: string;
+  username?: string;
+  display_name?: string;
+  avatar?: string;
+  create_time_seconds?: string;
+}
+
+export interface ApiListVoiceJoinWaitingRequest {
+  channel_id: string;
+}
+
+export interface ApiListVoiceJoinWaitingResponse {
+  channel_id?: string;
+  users?: Array<ApiVoiceJoinWaitingUser>;
+}
+
 /** Request for an active voice participant to admit or reject a waiting user. */
 export interface ApiReviewVoiceJoinRequest {
   channel_id: string;
@@ -4213,11 +4250,18 @@ export interface VoiceJoinReviewedEvent {
   url: string;
 }
 
+export interface ApiClanBadgeRef {
+  clan_id: string;
+  badge_id: string;
+}
+
 export interface ApiUserDecoration {
   user_id?: string;
   frame?: number;
   pro_plan?: boolean;
   show_pro_badge?: boolean;
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges?: ApiClanBadgeRef[];
 }
 
 export interface ApiUserDecorationList {
@@ -4229,6 +4273,50 @@ export interface UserDecorationUpdatedEvent {
   frame: number;
   pro_plan: boolean;
   show_pro_badge?: boolean;
+  clan_badge?: ApiClanBadgeRef;
+  profile_clan_badges: ApiClanBadgeRef[];
+}
+
+export interface ApiClanBadge {
+  id: string;
+  name: string;
+  icon: number;
+  color: number;
+}
+
+export interface ApiClanBadgeSet {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
+export interface ApiClanBadgeSetList {
+  sets: ApiClanBadgeSet[];
+}
+
+export interface ApiUpdateClanBadgesRequest {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
+export interface ClanBadgesUpdatedEvent {
+  clan_id: string;
+  badges: ApiClanBadge[];
+}
+
+/** The current user's quick reaction preference. */
+export interface ApiQuickReactionSetting {
+  /** Undefined when the user has never saved a preference: keep the local value, do not treat it as off. */
+  enabled?: boolean;
+  /** "0" for the default heart. */
+  emoji_id: string;
+  emoji_shortname: string;
+}
+
+/** Replaces the whole preference. Leave emoji_id out for the default heart. */
+export interface ApiUpdateQuickReactionSettingRequest {
+  enabled: boolean;
+  emoji_id?: string;
+  emoji_shortname?: string;
 }
 
 /** A user's session used to authenticate messages. */

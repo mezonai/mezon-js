@@ -6,6 +6,7 @@ import {
   SocketOpenHandler,
   TransportAdapter,
 } from "./transport_adapter";
+import net from "node:net";
 import tls from "node:tls";
 
 // Strip the `this: WebSocket` constraint so we can call handlers freely
@@ -118,8 +119,11 @@ export class MezonNetworkAdapter implements TransportAdapter {
     token: string,
     signal?: AbortSignal,
   ): void {
-    const client = tls.connect(parseInt(port), host, {
-      rejectUnauthorized: false,
+    const client = tls.connect({
+      host,
+      port: parseInt(port),
+      ...(net.isIP(host) ? {} : { servername: host }),
+      rejectUnauthorized: true,
     });
 
     // Assign immediately so isOpen(), send(), and close() work right away

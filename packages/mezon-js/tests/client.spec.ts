@@ -4,14 +4,20 @@ import * as tsproto from "../../mezon-js-protobuf/api/api";
 import * as rtapi from "../../mezon-js-protobuf/rtapi/realtime";
 import { Client } from "../client";
 import { MezonTransport } from "../transport";
+import { MeetJoinStatus } from "../types";
 import type {
+  ApiClanBadgeRef,
+  ApiClanBadgeSet,
+  ApiClanBadgeSetList,
   ApiClanDesc,
   ApiCreateEventRequest,
   ApiEventManagement,
+  ApiQuickReactionSetting,
   ApiSession,
   ApiUpdateAccountRequest,
   ApiUserDecoration,
   ApiUserDecorationList,
+  ClanBadgesUpdatedEvent,
   MezonUpdateClanDescBody,
   MezonUpdateEventBody,
   UserDecorationUpdatedEvent,
@@ -617,9 +623,30 @@ describe("mezon-js user decoration API", () => {
     const { client, sent, setReply } = createClientWithMockSend();
     const expected: ApiUserDecorationList = {
       decorations: [
-        { user_id: "101", frame: 5, pro_plan: true, show_pro_badge: false },
-        { user_id: "102", frame: 0, pro_plan: false, show_pro_badge: true },
-        { user_id: "103", frame: -1, pro_plan: true, show_pro_badge: undefined },
+        {
+          user_id: "101",
+          frame: 5,
+          pro_plan: true,
+          show_pro_badge: false,
+          clan_badge: undefined,
+          profile_clan_badges: [],
+        },
+        {
+          user_id: "102",
+          frame: 0,
+          pro_plan: false,
+          show_pro_badge: true,
+          clan_badge: undefined,
+          profile_clan_badges: [],
+        },
+        {
+          user_id: "103",
+          frame: -1,
+          pro_plan: true,
+          show_pro_badge: undefined,
+          clan_badge: undefined,
+          profile_clan_badges: [],
+        },
       ],
     };
     setReply(
@@ -651,7 +678,16 @@ describe("mezon-js user decoration API", () => {
     setReply(
       tsproto.UserDecorationList.encode(
         tsproto.UserDecorationList.fromPartial({
-          decorations: [{ user_id: "101", frame: 5, pro_plan: true, show_pro_badge: false }],
+          decorations: [
+            {
+              user_id: "101",
+              frame: 5,
+              pro_plan: true,
+              show_pro_badge: false,
+              clan_badge: undefined,
+              profile_clan_badges: [],
+            },
+          ],
         }),
       ).finish(),
     );
@@ -661,7 +697,16 @@ describe("mezon-js user decoration API", () => {
       clan_id: "2114000554567929856",
     });
     expect(clanRes).toEqual({
-      decorations: [{ user_id: "101", frame: 5, pro_plan: true, show_pro_badge: false }],
+      decorations: [
+        {
+          user_id: "101",
+          frame: 5,
+          pro_plan: true,
+          show_pro_badge: false,
+          clan_badge: undefined,
+          profile_clan_badges: [],
+        },
+      ],
     });
   });
 
@@ -679,6 +724,8 @@ describe("mezon-js user decoration API", () => {
         frame,
         pro_plan: true,
         show_pro_badge: showProBadge,
+        clan_badge: undefined,
+        profile_clan_badges: [],
       };
       setReply(
         tsproto.UserDecoration.encode(
@@ -690,6 +737,8 @@ describe("mezon-js user decoration API", () => {
       expect(tsproto.UpdateUserDecorationRequest.decode(sent[i].body)).toEqual({
         frame,
         show_pro_badge: showProBadge,
+        clan_badge: undefined,
+        profile_clan_badges: undefined,
       });
       expect(res).toEqual(expected);
     }
@@ -718,6 +767,8 @@ describe("mezon-js user decoration API", () => {
         frame,
         pro_plan: frame !== 0,
         show_pro_badge,
+        clan_badge: undefined,
+        profile_clan_badges: [],
       });
     }
 
@@ -745,13 +796,34 @@ describe("mezon-js user decoration API", () => {
             frame: -1,
             pro_plan: true,
             show_pro_badge: false,
+            clan_badge: {
+              clan_id: "2114000554567929857",
+              badge_id: "2114000554567929861",
+            },
+            profile_clan_badges: [
+              { clan_id: "2114000554567929858", badge_id: "2114000554567929862" },
+              { clan_id: "2114000554567929859", badge_id: "2114000554567929863" },
+            ],
           },
         }),
       ).finish(),
     );
     await capturedHandlers!.onMessage(0, 0, decodedEnv);
     expect(received).toEqual([
-      { user_id: "101", frame: -1, pro_plan: true, show_pro_badge: false },
+      {
+        user_id: "101",
+        frame: -1,
+        pro_plan: true,
+        show_pro_badge: false,
+        clan_badge: {
+          clan_id: "2114000554567929857",
+          badge_id: "2114000554567929861",
+        },
+        profile_clan_badges: [
+          { clan_id: "2114000554567929858", badge_id: "2114000554567929862" },
+          { clan_id: "2114000554567929859", badge_id: "2114000554567929863" },
+        ],
+      },
     ]);
     client.disconnect(false);
   });
@@ -759,7 +831,13 @@ describe("mezon-js user decoration API", () => {
   it("logs onuserdecorationupdated only when verbose is true", () => {
     const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
     const client = new Client("defaultkey", "127.0.0.1", "7350", false, 5000, false);
-    const evt: UserDecorationUpdatedEvent = { user_id: "101", frame: 5, pro_plan: true };
+    const evt: UserDecorationUpdatedEvent = {
+      user_id: "101",
+      frame: 5,
+      pro_plan: true,
+      clan_badge: undefined,
+      profile_clan_badges: [],
+    };
 
     client.verbose = true;
     expect(() => client.onuserdecorationupdated(evt)).not.toThrow();
@@ -769,5 +847,465 @@ describe("mezon-js user decoration API", () => {
     client.verbose = false;
     client.onuserdecorationupdated(evt);
     expect(logSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("mezon-js clan badge API", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("maps UpdateThreadPrivate to 228, quick reaction to 229-230, and clan badges to 231-232", () => {
+    const transport = new MezonTransport("defaultkey", 5000, "http://127.0.0.1:7350");
+    expect(transport.getApiFromPath("UpdateThreadPrivate")).toBe(228);
+    expect(transport.getApiFromPath("GetQuickReactionSetting")).toBe(229);
+    expect(transport.getApiFromPath("UpdateQuickReactionSetting")).toBe(230);
+    expect(transport.getApiFromPath("ListClanBadges")).toBe(231);
+    expect(transport.getApiFromPath("UpdateClanBadges")).toBe(232);
+    expect(transport.getApiFromPath("UpdateMyClanBadges")).toBeUndefined();
+  });
+
+  it("encodes request body and decodes response for listClanBadges", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const clanIdA = "2114000554567929857";
+    const clanIdB = "2114000554567929858";
+    const badgeIdA = "2114000554567929861";
+    const badgeIdB = "2114000554567929862";
+    const badgeIdC = "2114000554567929863";
+    expect(BigInt(clanIdA) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(clanIdB) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(badgeIdA) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(badgeIdB) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(badgeIdC) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+
+    const expected: ApiClanBadgeSetList = {
+      sets: [
+        {
+          clan_id: clanIdA,
+          badges: [
+            { id: badgeIdA, name: "Founders", icon: 3, color: 1 },
+            { id: badgeIdB, name: "Raiders-1", icon: 0, color: 0 },
+          ],
+        },
+        {
+          clan_id: clanIdB,
+          badges: [{ id: badgeIdC, name: "PRO 9", icon: 7, color: 5 }],
+        },
+      ],
+    };
+    setReply(
+      tsproto.ClanBadgeSetList.encode(
+        tsproto.ClanBadgeSetList.fromPartial(expected),
+      ).finish(),
+    );
+
+    const res = await client.listClanBadges(dummySession, [clanIdA, clanIdB]);
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListClanBadges");
+    expect(tsproto.ListClanBadgesRequest.decode(sent[0].body)).toEqual({
+      clan_ids: [clanIdA, clanIdB],
+    });
+    expect(res).toEqual(expected);
+    expect(res.sets[0].clan_id).toBe(clanIdA);
+    expect(res.sets[0].badges[0].id).toBe(badgeIdA);
+
+    setReply(
+      tsproto.ClanBadgeSetList.encode(
+        tsproto.ClanBadgeSetList.fromPartial({ sets: [] }),
+      ).finish(),
+    );
+    const emptyRes = await client.listClanBadges(dummySession, []);
+    expect(tsproto.ListClanBadgesRequest.decode(sent[1].body)).toEqual({
+      clan_ids: [],
+    });
+    expect(emptyRes).toEqual({ sets: [] });
+  });
+
+  it("encodes request body and decodes stored ClanBadgeSet for updateClanBadges", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const clanId = "2114000554567929857";
+    const existingBadgeId = "2114000554567929861";
+    const assignedBadgeId = "2114000554567929862";
+    expect(BigInt(clanId) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(existingBadgeId) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(assignedBadgeId) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+
+    const reqBadges = [
+      { id: existingBadgeId, name: "Core Team", icon: 4, color: 2 },
+      { id: "0", name: "Newcomer", icon: 0, color: 0 },
+    ];
+    const storedSet: ApiClanBadgeSet = {
+      clan_id: clanId,
+      badges: [
+        { id: existingBadgeId, name: "Core Team", icon: 4, color: 2 },
+        { id: assignedBadgeId, name: "Newcomer", icon: 0, color: 0 },
+      ],
+    };
+
+    const cases: Array<{
+      req: { clan_id: string; badges: typeof reqBadges };
+      reply: ApiClanBadgeSet;
+    }> = [
+      { req: { clan_id: clanId, badges: reqBadges }, reply: storedSet },
+      { req: { clan_id: clanId, badges: [] }, reply: { clan_id: clanId, badges: [] } },
+    ];
+
+    for (let i = 0; i < cases.length; i++) {
+      setReply(
+        tsproto.ClanBadgeSet.encode(
+          tsproto.ClanBadgeSet.fromPartial(cases[i].reply),
+        ).finish(),
+      );
+      const res = await client.updateClanBadges(dummySession, cases[i].req);
+      expect(sent[i].urlPath).toBe("/mezon.api.Mezon/UpdateClanBadges");
+      expect(tsproto.UpdateClanBadgesRequest.decode(sent[i].body)).toEqual(cases[i].req);
+      expect(res).toEqual(cases[i].reply);
+      if (i === 0) {
+        expect(res.badges[1].id).toBe(assignedBadgeId);
+      }
+    }
+  });
+
+  it("saves the frame and the badges with one call; what is left out stays out of the request", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const badge = { clan_id: "2114000554567929857", badge_id: "2114000554567929861" };
+    const other = { clan_id: "2114000554567929858", badge_id: "2114000554567929863" };
+    const none = { clan_id: "0", badge_id: "0" };
+    const cases = [
+      { args: [], request: {} },
+      { args: [true], request: { show_pro_badge: true } },
+      { args: [undefined, badge, [other, badge]], request: { clan_badge: badge, profile_clan_badges: { refs: [other, badge] } } },
+      { args: [false, null], request: { show_pro_badge: false, clan_badge: none } },
+      { args: [undefined, none], request: { clan_badge: none } },
+      { args: [undefined, undefined, []], request: { profile_clan_badges: { refs: [] } } },
+    ] as const;
+    for (let i = 0; i < cases.length; i++) {
+      const expected: ApiUserDecoration = {
+        user_id: "2114000554567929860",
+        frame: 2,
+        pro_plan: true,
+        show_pro_badge: false,
+        clan_badge: badge,
+        profile_clan_badges: [other, badge],
+      };
+      setReply(tsproto.UserDecoration.encode(tsproto.UserDecoration.fromPartial(expected)).finish());
+      const [showProBadge, clanBadge, profileClanBadges] = cases[i].args as unknown as [
+        boolean | undefined,
+        ApiClanBadgeRef | null | undefined,
+        ApiClanBadgeRef[] | undefined,
+      ];
+      const res = await client.updateUserDecoration(dummySession, 2, showProBadge, clanBadge, profileClanBadges);
+      expect(sent[i].urlPath).toBe("/mezon.api.Mezon/UpdateUserDecoration");
+      expect(tsproto.UpdateUserDecorationRequest.decode(sent[i].body)).toEqual({
+        frame: 2,
+        show_pro_badge: undefined,
+        clan_badge: undefined,
+        profile_clan_badges: undefined,
+        ...cases[i].request,
+      });
+      expect(res).toEqual(expected);
+    }
+  });
+
+  it("encodes/decodes clan_badges_updated_event (111) and dispatches to onclanbadgesupdated with ids above 2^53 unchanged", async () => {
+    const clanId = "2114000554567929857";
+    const badgeIdA = "2114000554567929861";
+    const badgeIdB = "2114000554567929862";
+    expect(BigInt(clanId) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(badgeIdA) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(BigInt(badgeIdB) > BigInt(Number.MAX_SAFE_INTEGER)).toBe(true);
+
+    const client = new Client("defaultkey", "127.0.0.1", "7350", false, 5000, false);
+    const transport = (client as unknown as { transport: MezonTransport }).transport;
+    let capturedHandlers: Parameters<MezonTransport["connect"]>[4] | undefined;
+    jest
+      .spyOn(transport, "connect")
+      .mockImplementation((_sid, _url, _cs, _v, handlers) => {
+        capturedHandlers = handlers;
+        handlers.onOpen({} as Event);
+      });
+
+    await client.connect("sid", "127.0.0.1:7350", false, false);
+
+    const received: ClanBadgesUpdatedEvent[] = [];
+    client.onclanbadgesupdated = (set) => received.push(set);
+
+    const expectedSet: ClanBadgesUpdatedEvent = {
+      clan_id: clanId,
+      badges: [
+        { id: badgeIdA, name: "Founders", icon: 5, color: 3 },
+        { id: badgeIdB, name: "VIP", icon: 2, color: 8 },
+      ],
+    };
+
+    const decodedEnv = rtapi.Envelope.decode(
+      rtapi.Envelope.encode(
+        rtapi.Envelope.fromPartial({
+          clan_badges_updated_event: expectedSet,
+        }),
+      ).finish(),
+    );
+    await capturedHandlers!.onMessage(0, 0, decodedEnv);
+    expect(received).toEqual([expectedSet]);
+    expect(received[0].clan_id).toBe(clanId);
+    expect(received[0].badges[0].id).toBe(badgeIdA);
+    expect(received[0].badges[1].id).toBe(badgeIdB);
+    client.disconnect(false);
+  });
+
+  it("logs onclanbadgesupdated only when verbose is true", () => {
+    const logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+    const client = new Client("defaultkey", "127.0.0.1", "7350", false, 5000, false);
+    const set: ClanBadgesUpdatedEvent = {
+      clan_id: "2114000554567929857",
+      badges: [{ id: "2114000554567929861", name: "Founders", icon: 5, color: 3 }],
+    };
+
+    client.verbose = true;
+    expect(() => client.onclanbadgesupdated(set)).not.toThrow();
+    expect(logSpy).toHaveBeenCalledWith(set);
+
+    logSpy.mockClear();
+    client.verbose = false;
+    client.onclanbadgesupdated(set);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("mezon-js quick reaction setting API", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  const emojiId = "2114000554567929857";
+
+  it("maps GetQuickReactionSetting to 229 and UpdateQuickReactionSetting to 230", () => {
+    const transport = new MezonTransport("defaultkey", 5000, "http://127.0.0.1:7350");
+    expect(transport.getApiFromPath("GetQuickReactionSetting")).toBe(229);
+    expect(transport.getApiFromPath("UpdateQuickReactionSetting")).toBe(230);
+  });
+
+  it("tells a preference that was never saved from one that is turned off", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+
+    setReply(new Uint8Array());
+    expect(await client.getQuickReactionSetting(dummySession)).toEqual({
+      enabled: undefined,
+      emoji_id: "0",
+      emoji_shortname: "",
+    });
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/GetQuickReactionSetting");
+
+    const off: ApiQuickReactionSetting = {
+      enabled: false,
+      emoji_id: emojiId,
+      emoji_shortname: ":wave:",
+    };
+    setReply(tsproto.QuickReactionSetting.encode(off as tsproto.QuickReactionSetting).finish());
+    expect(await client.getQuickReactionSetting(dummySession)).toEqual(off);
+  });
+
+  it("sends the whole preference and defaults to the heart without an emoji", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const cases = [
+      {
+        request: { enabled: false, emoji_id: emojiId, emoji_shortname: ":wave:" },
+        body: { enabled: false, emoji_id: emojiId, emoji_shortname: ":wave:" },
+      },
+      { request: { enabled: true }, body: { enabled: true, emoji_id: "0", emoji_shortname: "" } },
+    ];
+    for (let i = 0; i < cases.length; i++) {
+      setReply(tsproto.QuickReactionSetting.encode(cases[i].body).finish());
+      const res = await client.updateQuickReactionSetting(dummySession, cases[i].request);
+      expect(sent[i].urlPath).toBe("/mezon.api.Mezon/UpdateQuickReactionSetting");
+      expect(tsproto.QuickReactionSetting.decode(sent[i].body)).toEqual(cases[i].body);
+      expect(res).toEqual(cases[i].body);
+    }
+  });
+
+  it("rejects when the server refuses the update", async () => {
+    const { client, setReply } = createClientWithMockSend();
+    setReply(new Uint8Array(), 3);
+    await expect(
+      client.updateQuickReactionSetting(dummySession, { enabled: true }),
+    ).rejects.toMatchObject({ code: 3 });
+  });
+
+  it("dispatches quick_reaction_setting_event to onquickreactionsettingupdated", async () => {
+    const client = new Client("defaultkey", "127.0.0.1", "7350", false, 5000, false);
+    const transport = (client as unknown as { transport: MezonTransport }).transport;
+    let capturedHandlers: Parameters<MezonTransport["connect"]>[4] | undefined;
+    jest
+      .spyOn(transport, "connect")
+      .mockImplementation((_sid, _url, _cs, _v, handlers) => {
+        capturedHandlers = handlers;
+        handlers.onOpen({} as Event);
+      });
+    await client.connect("sid", "127.0.0.1:7350", false, false);
+
+    const received: ApiQuickReactionSetting[] = [];
+    client.onquickreactionsettingupdated = (setting) => received.push(setting);
+
+    const setting = { enabled: false, emoji_id: emojiId, emoji_shortname: ":wave:" };
+    const envelope = rtapi.Envelope.decode(
+      rtapi.Envelope.encode(
+        rtapi.Envelope.fromPartial({ quick_reaction_setting_event: setting }),
+      ).finish(),
+    );
+    await capturedHandlers!.onMessage(0, 0, envelope);
+    expect(received).toEqual([setting]);
+    client.disconnect(false);
+  });
+});
+
+
+describe("share URLs", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("decodes the protocol tags on account, meeting and invite responses", async () => {
+    const { client, setReply } = createClientWithMockSend();
+    const url = "https://s.mezon.ai/abc";
+    const bytes = Buffer.from(url);
+    const reply = (tag: number, prefix: number[] = []) =>
+      setReply(new Uint8Array([...prefix, tag, bytes.length, ...bytes]));
+
+    reply(98);
+    expect((await client.getAccount(dummySession)).short_url).toBe(url);
+    reply(50);
+    expect((await client.createExternalMezonMeet(dummySession)).short_url).toBe(url);
+    reply(106);
+    expect((await client.inviteUser(dummySession, "42")).short_url).toBe(url);
+    reply(66, [48, 123]);
+    const link = await client.createLinkInviteUser(dummySession, { clan_id: "10", channel_id: "20" });
+    expect(link.short_url).toBe(url);
+    expect(link.expiry_time_seconds).toBe(123);
+  });
+
+  it("keeps legacy IDs without a short URL", () => {
+    const bytes = new Uint8Array([8, 42]);
+    expect(tsproto.InviteUserRes.decode(bytes)).toMatchObject({ clan_id: "42", short_url: "" });
+    expect(tsproto.LinkInviteUser.decode(bytes)).toMatchObject({ clan_id: "42", short_url: "" });
+    expect(tsproto.GenerateMezonMeetResponse.decode(bytes)).toMatchObject({ meet_id: "42", short_url: "" });
+    expect(tsproto.Account.decode(new Uint8Array()).short_url).toBe("");
+  });
+});
+
+describe("mezon-js external meet waiting room", () => {
+  const originalFetch = globalThis.fetch;
+  const fetchMock = jest.fn();
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    fetchMock.mockReset();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  const replyWith = (bytes: Uint8Array) =>
+    fetchMock.mockResolvedValue({ ok: true, arrayBuffer: async () => Uint8Array.from(bytes).buffer });
+
+  it("sends the session so hosts can join directly, and nothing for guests", async () => {
+    const { client } = createClientWithMockSend();
+    replyWith(
+      tsproto.GenerateMeetTokenExternalResponse.encode(
+        tsproto.GenerateMeetTokenExternalResponse.fromPartial({ guest_user_id: "9007199254740993", url: "wss://sfu.test/ws" }),
+      ).finish(),
+    );
+
+    const waiting = await client.generateMeetTokenExternal("code", "bob", "Bob;", true);
+    expect(waiting).toMatchObject({ token: "", guest_user_id: "9007199254740993" });
+    await client.generateMeetTokenExternal("code", "bob", "Bob;", false, { token: "jwt", session_id: "sid" });
+    await client.generateMeetTokenExternal("code", "bob", "Bob;", false, { token: "jwt" });
+
+    const bearers = fetchMock.mock.calls.map(([, init]) => init.headers["Authorization"]);
+    expect(bearers).toEqual([undefined, "Bearer sid", "Bearer jwt"]);
+  });
+
+  it("reads the join status of a waiting guest", async () => {
+    const { client } = createClientWithMockSend();
+    replyWith(
+      tsproto.GetMeetJoinStatusResponse.encode(
+        tsproto.GetMeetJoinStatusResponse.fromPartial({ status: 1, token: "sfu", url: "wss://sfu.test/ws" }),
+      ).finish(),
+    );
+
+    const res = await client.getMeetJoinStatus("a:b", "9007199254740993");
+    expect(res).toEqual({ status: MeetJoinStatus.APPROVED, token: "sfu", url: "wss://sfu.test/ws" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("/v2/meet/external/a%3Ab/status");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ guest_user_id: "9007199254740993" });
+
+    replyWith(new Uint8Array());
+    expect((await client.getMeetJoinStatus("a:b", "1")).status).toBe(MeetJoinStatus.WAITING);
+  });
+
+  it("lists the guests waiting for a host", async () => {
+    const { client, transport, sent, setReply } = createClientWithMockSend();
+    expect(transport.getApiFromPath("ListVoiceJoinWaiting")).toBe(233);
+    const user = { user_id: "77", username: "bob", display_name: "Bob", avatar: "", create_time_seconds: "1700000000" };
+    setReply(
+      tsproto.ListVoiceJoinWaitingResponse.encode(
+        tsproto.ListVoiceJoinWaitingResponse.fromPartial({ channel_id: "200", users: [user] }),
+      ).finish(),
+    );
+
+    const res = await client.listVoiceJoinWaiting(dummySession, { channel_id: "200" });
+    expect(res).toEqual({ channel_id: "200", users: [user] });
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListVoiceJoinWaiting");
+    expect(tsproto.ListVoiceJoinWaitingRequest.decode(sent[0].body)).toEqual({ channel_id: "200" });
+  });
+});
+
+describe("mezon-js listRoleUsers paging", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("sends the page number and limit as field 2 and 3 of ListRoleUsersRequest", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const user = { id: "77", username: "bob", display_name: "Bob", avatar_url: "", online: false };
+    setReply(tsproto.RoleUserList.encode(tsproto.RoleUserList.fromPartial({ role_users: [user] })).finish());
+
+    const res = await client.listRoleUsers(dummySession, "500", 100, 2);
+    expect(res.role_users).toEqual([expect.objectContaining(user)]);
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListRoleUsers");
+    expect(tsproto.ListRoleUsersRequest.decode(sent[0].body)).toEqual({ role_id: "500", limit: 100, page: 2 });
+
+    await client.listRoleUsers(dummySession, "500");
+    expect(tsproto.ListRoleUsersRequest.decode(sent[1].body)).toEqual({ role_id: "500", limit: 0, page: 0 });
+  });
+});
+
+describe("mezon-js listClanUsers paging", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("sends page as field 2 and limit as field 3 of ListClanUsersRequest", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    setReply(
+      tsproto.ClanUserList.encode(
+        tsproto.ClanUserList.fromPartial({ clan_users: [{ user: { id: "1001", username: "late" } }], clan_id: "10" }),
+      ).finish(),
+    );
+
+    const res = await client.listClanUsers(dummySession, "10", 100, 11);
+    expect(res.clan_users!.map((u) => u.user!.id)).toEqual(["1001"]);
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListClanUsers");
+    expect(tsproto.ListClanUsersRequest.decode(sent[0].body)).toEqual({ clan_id: "10", page: 11, limit: 100 });
+
+    await client.listClanUsers(dummySession, "10");
+    expect(sent[1].body).toEqual(tsproto.ListClanUsersRequest.encode({ clan_id: "10", page: 0, limit: 0 }).finish());
+    expect(tsproto.ListClanUsersRequest.decode(sent[1].body)).toEqual({ clan_id: "10", page: 0, limit: 0 });
   });
 });

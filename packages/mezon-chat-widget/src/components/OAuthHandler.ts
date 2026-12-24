@@ -6,6 +6,7 @@ const defaultServerKey = 'HTTP3m3zonPr0dkey:';
 export class OAuthHandler {
   private config: MezonLightChatConfig;
   private popup: Window | null = null;
+  private authEpoch: number = 0;
 
   constructor(config: MezonLightChatConfig) {
     this.config = config;
@@ -14,6 +15,9 @@ export class OAuthHandler {
 
   private setupMessageListener(): void {
     window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin || !this.popup || event.source !== this.popup) {
+        return;
+      }
       if (event.data && event.data.type === 'MEZON_LOGIN_SUCCESS') {
         this.handleLoginSuccess(event.data.data);
       }
@@ -21,6 +25,7 @@ export class OAuthHandler {
   }
 
   public async login(): Promise<{ client: LightClient; user: UserInfo } | null> {
+    const epoch = this.authEpoch;
     return new Promise((resolve, reject) => {
       const oauthPath = this.config.apiOauthPath ?? 'api/auth/url';
       const full = this.config.apiBaseUrl.replace(/\/+$/, '') + '/' + oauthPath.replace(/^\/+/, ''); 
@@ -29,6 +34,10 @@ export class OAuthHandler {
       fetch(url)
         .then(res => res.json())
         .then(data => {
+          if (epoch !== this.authEpoch) {
+            resolve(null);
+            return;
+          }
           const width = 500;
           const height = 600;
           const left = (window.screen.width / 2) - (width / 2);
@@ -44,6 +53,10 @@ export class OAuthHandler {
           (window as any).__mezonLoginReject = reject;
         })
         .catch(err => {
+          if (epoch !== this.authEpoch) {
+            resolve(null);
+            return;
+          }
           console.error('Failed to get auth URL:', err);
           if (this.config.onError) {
             this.config.onError(err);
@@ -54,6 +67,7 @@ export class OAuthHandler {
   }
 
   private async handleLoginSuccess(rawData: any): Promise<void> {
+    const epoch = this.authEpoch;
     try {
       const data = MezonChatElement.oauthCallBack
         ? MezonChatElement.oauthCallBack(rawData)
@@ -72,6 +86,10 @@ export class OAuthHandler {
         serverkey: defaultServerKey
       });
 
+      if (epoch !== this.authEpoch) {
+        return;
+      }
+
       if (this.config.onLogin) {
         this.config.onLogin(user);
       }
@@ -83,6 +101,9 @@ export class OAuthHandler {
         delete (window as any).__mezonLoginReject;
       }
     } catch (error) {
+      if (epoch !== this.authEpoch) {
+        return;
+      }
       console.error('Failed to initialize Mezon client:', error);
       if (this.config.onError) {
         this.config.onError(error as Error);
@@ -97,7 +118,19 @@ export class OAuthHandler {
     }
   }
 
+  public cancelPendingLogin(): void {
+    this.authEpoch++;
+    this.popup = null;
+    const resolve = (window as any).__mezonLoginResolve;
+    delete (window as any).__mezonLoginResolve;
+    delete (window as any).__mezonLoginReject;
+    if (resolve) {
+      resolve(null);
+    }
+  }
+
   public logout(): void {
+    this.cancelPendingLogin();
     if (this.config.onLogout) {
       this.config.onLogout();
     }

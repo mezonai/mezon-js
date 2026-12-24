@@ -44,6 +44,8 @@ export enum InternalEventsSocket {
   VoiceJoinWaitingEvent = "voice_join_waiting_event",
   VoiceJoinReviewedEvent = "voice_join_reviewed_event",
   UserDecorationUpdatedEvent = "user_decoration_updated_event",
+  ClanBadgesUpdatedEvent = "clan_badges_updated_event",
+  QuickReactionSettingEvent = "quick_reaction_setting_event",
 }
 
 export enum InternalAgentEvents {

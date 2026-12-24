@@ -94,6 +94,12 @@ export function parseUrlToHostAndSSL(urlStr: string): {
   };
 }
 
+export function assertNoApiUrlDowngrade(loginBasePath: string, apiUrl?: string): void {
+  if (apiUrl && loginBasePath.startsWith("https://") && !parseUrlToHostAndSSL(apiUrl).useSSL) {
+    throw new Error("Refusing non-HTTPS api_url after HTTPS login.");
+  }
+}
+
 export function generateSnowflakeId(): string {
   const epoch = BigInt("1577836800000");
   const timestamp = BigInt(Date.now().toString());

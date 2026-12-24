@@ -34,7 +34,6 @@
   "private": true,
   "packageManager": "npm@10.2.3",
   "workspaces": [
-    "packages/mezon-light-sdk",
     "packages/mezon-js-protobuf",
     "packages/mezon-js-webpack-example",
     "packages/mezon-js",

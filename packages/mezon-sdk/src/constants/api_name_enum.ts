@@ -227,6 +227,12 @@ export enum ApiNameEnum {
   ReviewVoiceJoin,
   ListUserDecorations,
   UpdateUserDecoration,
+  UpdateThreadPrivate,
+  GetQuickReactionSetting,
+  UpdateQuickReactionSetting,
+  ListClanBadges,
+  UpdateClanBadges,
+  ListVoiceJoinWaiting,
 }
 
 export function getApiFromPath(apiPath: string): number | undefined {
