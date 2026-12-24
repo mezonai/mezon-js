@@ -50,7 +50,14 @@ export class SocketManager {
         `Invalid tcp_url "${this.tcp_url}": missing host. Expected "host:port" or hostname.`,
       );
     }
-    return new MezonTransport(host, port, false, new MezonNetworkAdapter());
+    return new MezonTransport(
+      host,
+      port,
+      false,
+      new MezonNetworkAdapter(),
+      MezonTransport.DefaultSendTimeoutMs,
+      this.messageDB,
+    );
   }
 
   createSocket() {

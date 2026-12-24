@@ -33,6 +33,31 @@ await client.login();
 
 The client object has many method to execute various features in the server.
 
+### Video attachments and HLS
+
+The media server can replace an uploaded video with an HLS stream while its message keeps the original attachment URL. Receiving messages and reading the local message cache do not make CDN requests. When your bot needs a video, call `resolveAttachment` or `resolveMessageAttachments` to verify its playlist and get `hls_url`. The API does not need to return this field. Files and videos without a verified playlist keep using `url`.
+
+```ts
+import { resolveMessageAttachments } from "mezon-sdk";
+
+client.onChannelMessage(async (message) => {
+  // Call this only when the bot needs to consume the attachments.
+  const resolved = await resolveMessageAttachments(message);
+  for (const attachment of resolved.attachments ?? []) {
+    const source = attachment.hls_url ?? attachment.url;
+    // Pass source to an HLS-capable consumer when hls_url is present.
+  }
+});
+```
+
+The SDK follows the web client's CDN origins and playlist paths. It preserves any existing query string on `master.m3u8` and selects an unsigned `index.m3u8` for files marked by `content.presign_ingest`. If your CDN requires a fresh signature for the master playlist, keep signing it with `client.generateCDNSignature` for the upload channel. CDN checks time out after five seconds and only delay the explicit resolver call. Message delivery continues in arrival order while a resolver is pending.
+
+A missing `hls_url` in a resolver result means the playlist could not be verified at that time. An upload or conversion may still be running. When the web client reports new `presign_finish` keys in a content-only edit, the SDK restores the original attachments and ingest markers from the local database without contacting the CDN. Call the resolver on the updated event when your bot needs the video. If your bot keeps an earlier message or reads from memory, call `await resolveAttachment(attachment, message.content)` or `await resolveMessageAttachments(message)` to recheck later. Both helpers leave the original `url`, message and cache unchanged. Use their returned value when selecting `hls_url ?? url`.
+
+For a custom Mezon CDN, set `NX_MEZON_CDN_URL` to the same CDN origin as the web client. `getHlsMasterPlaylistUrl` and `getHlsIndexPlaylistUrl` are also exported to build candidate URLs without probing them. Constructing a URL does not confirm that a playlist exists.
+
+An HLS source is a playlist and needs an HLS-capable player or downloader.
+
 ### Authenticate
 
 To authenticate with the Mezon server you must provide an identifier for the user.

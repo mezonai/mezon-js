@@ -19,6 +19,13 @@ export * from "./constants";
 
 export * from "./interfaces";
 
+export {
+  getHlsMasterPlaylistUrl,
+  getHlsIndexPlaylistUrl,
+  resolveAttachment,
+  resolveMessageAttachments,
+} from "./utils/attachment";
+
 export * from "./mezon-client/structures/InteractiveMessage";
 
 export * from "./mezon-client/structures/ButtonBuilder";

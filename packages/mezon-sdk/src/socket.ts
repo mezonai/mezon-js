@@ -25,6 +25,7 @@ import {
   ApiMessageRef,
   Channel,
   ChannelDescListEvent,
+  ChannelMessageContent,
   ChannelMessageAck,
   ClanJoin,
   ClanNameExistedEvent,
@@ -46,7 +47,8 @@ import {
   VoiceLeavedEvent,
 } from "./interfaces";
 import { Session } from "./session";
-import { InternalEventsSocket } from "./constants";
+import { InternalEventsSocket, TypeMessage } from "./constants";
+import type { MessageDatabase } from "./sqlite/MessageDatabase";
 import { getApiFromPath } from "./constants/api_name_enum";
 import { EventEmitter } from "stream";
 import HandleEvent from "./message-socket-events";
@@ -67,7 +69,7 @@ export interface ChannelMessage {
   //The code representing a message type or category.
   code: number;
   //The content payload.
-  content: string;
+  content: ChannelMessageContent;
   //
   reactions?: Array<ApiMessageReaction>;
   //
@@ -171,7 +173,7 @@ function CreateChannelMessageFromEvent(message: any) {
     content: content,
     reactions: reactions?.reactions,
     mentions: mentions?.mentions,
-    attachments: attachments?.attachments,
+    attachments: Array.isArray(attachments) ? attachments : attachments?.attachments,
     referenced_message: referencedMessags,
     references: references?.refs,
     hide_editted: message.channel_message.hide_editted,
@@ -220,6 +222,7 @@ export class MezonTransport implements Socket {
     public verbose: boolean = false,
     readonly adapter: TransportAdapter = new MezonNetworkAdapter(),
     readonly sendTimeoutMs: number = MezonTransport.DefaultSendTimeoutMs,
+    private readonly messageStore?: Pick<MessageDatabase, "getMessageById">,
   ) {
     this.cIds = {};
     this.nextCid = 1;
@@ -473,9 +476,58 @@ export class MezonTransport implements Socket {
           ? this.formatFunction[fieldName]!(message)
           : message[fieldName];
 
-        this.socketEvents.emit(fieldName, input);
+        if (fieldName === InternalEventsSocket.ChannelMessage) {
+          this.emitChannelMessage(input);
+        } else {
+          this.socketEvents.emit(fieldName, input);
+        }
       }
     }
+  }
+
+  private emitChannelMessage(message: ChannelMessage): void {
+    const uploadFinished =
+      message.code === TypeMessage.ChatUpdate &&
+      !message.attachments?.length &&
+      Array.isArray(message.content?.presign_finish) &&
+      message.content.presign_finish.length > 0;
+    if (uploadFinished) {
+      try {
+        message = this.restoreUploadAttachments(message);
+      } catch {
+        // A local cache failure must not prevent delivery of the original event.
+      }
+    }
+    this.socketEvents.emit(InternalEventsSocket.ChannelMessage, message);
+  }
+
+  private restoreUploadAttachments(message: ChannelMessage): ChannelMessage {
+    if (!this.messageStore || !message.message_id || !message.sender_id) return message;
+    const stored = this.messageStore.getMessageById(
+      message.message_id,
+      message.channel_id,
+      message.clan_id ?? "",
+    );
+    const finished = stored?.content?.presign_finish;
+    // A later edit can retain the old markers while intentionally removing all files.
+    if (
+      !stored ||
+      stored.sender_id !== message.sender_id ||
+      !stored.attachments?.length ||
+      !Array.isArray(finished) ||
+      !message.content.presign_finish?.some((key) => !finished.includes(key))
+    ) {
+      return message;
+    }
+
+    return {
+      ...message,
+      attachments: stored.attachments,
+      content: {
+        ...message.content,
+        presign_ingest: message.content.presign_ingest ?? stored.content.presign_ingest,
+      },
+    };
   }
 
   isOpen(): boolean {
