@@ -25,6 +25,7 @@ import {
   ApiMessageRef,
   Channel,
   ChannelDescListEvent,
+  ChannelMessageContent,
   ChannelMessageAck,
   ClanJoin,
   ClanNameExistedEvent,
@@ -46,12 +47,14 @@ import {
   VoiceLeavedEvent,
 } from "./interfaces";
 import { Session } from "./session";
-import { InternalEventsSocket } from "./constants";
+import { InternalEventsSocket, TypeMessage } from "./constants";
+import type { MessageDatabase } from "./sqlite/MessageDatabase";
 import { getApiFromPath } from "./constants/api_name_enum";
 import { EventEmitter } from "stream";
 import HandleEvent from "./message-socket-events";
 import * as rtproto from "./rtapi/realtime";
 import { decodeAttachments, decodeMentions, decodeReactions, decodeRefs, safeJSONParse } from "./utils";
+import { resolveMessageAttachments } from "./utils/attachment";
 
 export interface ChannelMessage {
   //The unique ID of this message.
@@ -67,7 +70,7 @@ export interface ChannelMessage {
   //The code representing a message type or category.
   code: number;
   //The content payload.
-  content: string;
+  content: ChannelMessageContent;
   //
   reactions?: Array<ApiMessageReaction>;
   //
@@ -171,7 +174,7 @@ function CreateChannelMessageFromEvent(message: any) {
     content: content,
     reactions: reactions?.reactions,
     mentions: mentions?.mentions,
-    attachments: attachments?.attachments,
+    attachments: Array.isArray(attachments) ? attachments : attachments?.attachments,
     referenced_message: referencedMessags,
     references: references?.refs,
     hide_editted: message.channel_message.hide_editted,
@@ -208,6 +211,7 @@ export class MezonTransport implements Socket {
   private _connectPromise?: Promise<Session>;
   private _heartbeatTimer?: ReturnType<typeof setTimeout>;
   private _hasConnectedOnce: boolean = false;
+  private readonly channelMessageQueues = new Map<string, Promise<void>>();
   private _handleEventsBound: boolean = false;
 
   public socketEvents: EventEmitter = new EventEmitter();
@@ -220,6 +224,7 @@ export class MezonTransport implements Socket {
     public verbose: boolean = false,
     readonly adapter: TransportAdapter = new MezonNetworkAdapter(),
     readonly sendTimeoutMs: number = MezonTransport.DefaultSendTimeoutMs,
+    private readonly messageStore?: Pick<MessageDatabase, "getMessageById">,
   ) {
     this.cIds = {};
     this.nextCid = 1;
@@ -473,9 +478,75 @@ export class MezonTransport implements Socket {
           ? this.formatFunction[fieldName]!(message)
           : message[fieldName];
 
-        this.socketEvents.emit(fieldName, input);
+        if (fieldName === InternalEventsSocket.ChannelMessage) {
+          this.emitChannelMessage(input);
+        } else {
+          this.socketEvents.emit(fieldName, input);
+        }
       }
     }
+  }
+
+  private emitChannelMessage(message: ChannelMessage): void {
+    const channelId = message.channel_id;
+    const pending = this.channelMessageQueues.get(channelId);
+    const uploadFinished =
+      message.code === TypeMessage.ChatUpdate &&
+      !message.attachments?.length &&
+      Array.isArray(message.content?.presign_finish) &&
+      message.content.presign_finish.length > 0;
+    if (!pending && !message.attachments?.length && !uploadFinished) {
+      this.socketEvents.emit(InternalEventsSocket.ChannelMessage, message);
+      return;
+    }
+
+    // Probe concurrently, but a content-only upload edit needs the original saved first.
+    const previous = pending ?? Promise.resolve();
+    const resolved = (
+      uploadFinished
+        ? previous.then(() => resolveMessageAttachments(this.restoreUploadAttachments(message)))
+        : resolveMessageAttachments(message)
+    ).catch(() => message);
+    const task = previous
+      .then(async () => {
+        this.socketEvents.emit(InternalEventsSocket.ChannelMessage, await resolved);
+      })
+      .catch((error) => console.error("[mezon-sdk] Channel message handler failed", error));
+    this.channelMessageQueues.set(channelId, task);
+    void task.then(() => {
+      if (this.channelMessageQueues.get(channelId) === task) {
+        this.channelMessageQueues.delete(channelId);
+      }
+    });
+  }
+
+  private restoreUploadAttachments(message: ChannelMessage): ChannelMessage {
+    if (!this.messageStore || !message.message_id || !message.sender_id) return message;
+    const stored = this.messageStore.getMessageById(
+      message.message_id,
+      message.channel_id,
+      message.clan_id ?? "",
+    );
+    const finished = stored?.content?.presign_finish;
+    // A later edit can retain the old markers while intentionally removing all files.
+    if (
+      !stored ||
+      stored.sender_id !== message.sender_id ||
+      !stored.attachments?.length ||
+      !Array.isArray(finished) ||
+      !message.content.presign_finish?.some((key) => !finished.includes(key))
+    ) {
+      return message;
+    }
+
+    return {
+      ...message,
+      attachments: stored.attachments,
+      content: {
+        ...message.content,
+        presign_ingest: message.content.presign_ingest ?? stored.content.presign_ingest,
+      },
+    };
   }
 
   isOpen(): boolean {

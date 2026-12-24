@@ -33,6 +33,27 @@ await client.login();
 
 The client object has many method to execute various features in the server.
 
+### Video attachments and HLS
+
+The media server can replace an uploaded video with an HLS stream while its message keeps the original attachment URL. The SDK computes `hls_url` locally from `url` and includes it on received video attachments after verifying that the playlist is available. The API does not need to return this field. Files and videos without a verified playlist keep using `url`.
+
+```ts
+client.onChannelMessage((message) => {
+  for (const attachment of message.attachments ?? []) {
+    const source = attachment.hls_url ?? attachment.url;
+    // Pass source to an HLS-capable consumer when hls_url is present.
+  }
+});
+```
+
+The SDK follows the web client's CDN origins and playlist paths. It preserves any existing query string on `master.m3u8` and selects an unsigned `index.m3u8` for files marked by `content.presign_ingest`. If your CDN requires a fresh signature for the master playlist, keep signing it with `client.generateCDNSignature` for the upload channel. CDN checks time out after five seconds. Messages remain ordered within each channel.
+
+A missing `hls_url` means the playlist could not be verified at that time. An upload or conversion may still be running. When the web client reports new `presign_finish` keys in a content-only edit, the SDK rechecks the original attachments from the local database. Use the attachments from the updated event. If your bot keeps an earlier message or reads from memory, call `await resolveAttachment(attachment, message.content)` or `await resolveMessageAttachments(message)` to recheck later. Both helpers are exported from `mezon-sdk`. Messages loaded from the local database are rechecked as well. The original `url` is never replaced.
+
+For a custom Mezon CDN, set `NX_MEZON_CDN_URL` to the same CDN origin as the web client. `getHlsMasterPlaylistUrl` and `getHlsIndexPlaylistUrl` are also exported to build candidate URLs without probing them. Constructing a URL does not confirm that a playlist exists.
+
+After this release is published, maintainers of Mezube (MEZON-1224) and mezon-komu (MEZON-1225) should update `mezon-sdk` and select `hls_url ?? url`. An HLS source is a playlist and needs an HLS-capable player or downloader.
+
 ### Authenticate
 
 To authenticate with the Mezon server you must provide an identifier for the user.

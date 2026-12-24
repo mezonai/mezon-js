@@ -281,6 +281,8 @@ export interface ApiMessageAttachment {
   size?: number;
   //
   url?: string;
+  /** SDK-computed, verified HLS playlist. Use `hls_url ?? url` as the video source. */
+  hls_url?: string;
   //
   width?: number;
   /** The channel this message belongs to. */
@@ -526,6 +528,10 @@ export interface IMessageActionRow {
 
 export interface ChannelMessageContent {
   t?: string;
+  /** Upload keys reported as complete, initially empty for a pending upload. */
+  presign_finish?: string[];
+  /** Upload keys whose video source is the file ingest's HLS index playlist. */
+  presign_ingest?: string[];
   contentThread?: string;
   hg?: HashtagOnMessage[];
   ej?: EmojiOnMessage[];
