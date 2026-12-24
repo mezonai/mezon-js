@@ -1277,10 +1277,6 @@ export interface ApiListChannelBadgeCountRequest {
   clan_id?: string;
 }
 
-export interface ApiListUserOnlineRequest {
-  clan_id?: string;
-}
-
 export interface ApiLogedDevice {
   device_id?: string;
   device_name?: string;
@@ -1313,8 +1309,6 @@ export interface ListDataSocket {
   channel_badge_count?: ApiListChannelBadgeCountResponse;
   clan_badge_count?: ApiListClanBadgeCountResponse;
   list_loged_device?: ApiLogedDeviceList;
-  list_user_online_req?: ApiListUserOnlineRequest;
-  user_online_list?: ApiListUserOnlineResponse;
 }
 
 export interface ApiListChannelTimelineRequest {
@@ -2564,11 +2558,6 @@ export interface ApiListChannelBadgeCountResponse {
   total_count?: number;
 }
 
-export interface ApiListUserOnlineResponse {
-  users?: Array<ApiUser>;
-  total_count?: number;
-}
-
 /**  */
 export interface ApiClanEmoji {
   //
@@ -2673,6 +2662,8 @@ export interface ApiClanUserList {
   clan_users?: Array<ClanUserListClanUser>;
   //Cursor for the next page of results, if any.
   cursor?: string;
+  total_count?: number;
+  has_more?: boolean;
 }
 
 /** One clan member's custom status (user_status) keyed by user id. */

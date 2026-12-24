@@ -1677,6 +1677,7 @@ export interface UserProfileRedis {
   is_bot: boolean;
   /** for call DM iOS */
   voip_token: string;
+  prevent_show_fr: boolean;
 }
 
 export interface FCMTokens {
@@ -14665,6 +14666,7 @@ function createBaseUserProfileRedis(): UserProfileRedis {
     app_url: "",
     is_bot: false,
     voip_token: "",
+    prevent_show_fr: false,
   };
 }
 
@@ -14713,6 +14715,9 @@ export const UserProfileRedis = {
     }
     if (message.voip_token !== "") {
       writer.uint32(114).string(message.voip_token);
+    }
+    if (message.prevent_show_fr !== false) {
+      writer.uint32(144).bool(message.prevent_show_fr);
     }
     return writer;
   },
@@ -14832,6 +14837,13 @@ export const UserProfileRedis = {
 
           message.voip_token = reader.string();
           continue;
+        case 18:
+          if (tag !== 144) {
+            break;
+          }
+
+          message.prevent_show_fr = reader.bool();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -14861,6 +14873,7 @@ export const UserProfileRedis = {
       app_url: isSet(object.app_url) ? globalThis.String(object.app_url) : "",
       is_bot: isSet(object.is_bot) ? globalThis.Boolean(object.is_bot) : false,
       voip_token: isSet(object.voip_token) ? globalThis.String(object.voip_token) : "",
+      prevent_show_fr: isSet(object.prevent_show_fr) ? globalThis.Boolean(object.prevent_show_fr) : false,
     };
   },
 
@@ -14908,6 +14921,9 @@ export const UserProfileRedis = {
     if (message.voip_token !== "") {
       obj.voip_token = message.voip_token;
     }
+    if (message.prevent_show_fr !== false) {
+      obj.prevent_show_fr = message.prevent_show_fr;
+    }
     return obj;
   },
 
@@ -14930,6 +14946,7 @@ export const UserProfileRedis = {
     message.app_url = object.app_url ?? "";
     message.is_bot = object.is_bot ?? false;
     message.voip_token = object.voip_token ?? "";
+    message.prevent_show_fr = object.prevent_show_fr ?? false;
     return message;
   },
 };

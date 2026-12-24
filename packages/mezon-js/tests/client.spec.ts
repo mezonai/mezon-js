@@ -1291,21 +1291,37 @@ describe("mezon-js listRoleUsers paging", () => {
 describe("mezon-js listClanUsers paging", () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it("sends page as field 2 and limit as field 3 of ListClanUsersRequest", async () => {
+  it("sends page as field 2 and limit as field 3 and maps total_count/has_more", async () => {
     const { client, sent, setReply } = createClientWithMockSend();
     setReply(
       tsproto.ClanUserList.encode(
-        tsproto.ClanUserList.fromPartial({ clan_users: [{ user: { id: "1001", username: "late" } }], clan_id: "10" }),
+        tsproto.ClanUserList.fromPartial({
+          clan_users: [{ user: { id: "1001", username: "late" } }],
+          clan_id: "10",
+          total_count: 5048,
+          has_more: true,
+        }),
       ).finish(),
     );
 
     const res = await client.listClanUsers(dummySession, "10", 100, 11);
     expect(res.clan_users!.map((u) => u.user!.id)).toEqual(["1001"]);
+    expect(res.total_count).toBe(5048);
+    expect(res.has_more).toBe(true);
     expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListClanUsers");
     expect(tsproto.ListClanUsersRequest.decode(sent[0].body)).toEqual({ clan_id: "10", page: 11, limit: 100 });
 
     await client.listClanUsers(dummySession, "10");
     expect(sent[1].body).toEqual(tsproto.ListClanUsersRequest.encode({ clan_id: "10", page: 0, limit: 0 }).finish());
     expect(tsproto.ListClanUsersRequest.decode(sent[1].body)).toEqual({ clan_id: "10", page: 0, limit: 0 });
+  });
+
+  it("keeps slot 45 reserved after removing ListUserOnline", () => {
+    const { transport } = createClientWithMockSend();
+    expect(transport.getApiFromPath("ListUserOnline")).toBeUndefined();
+    expect(transport.getApiFromPath("ListChannelVoiceUsers")).toBe(44);
+    expect(transport.getApiFromPath("ListNotifications")).toBe(46);
+    expect(transport.getApiFromPath("ListVoiceJoinWaiting")).toBe(233);
+    expect((Client.prototype as unknown as Record<string, unknown>).listUserOnline).toBeUndefined();
   });
 });

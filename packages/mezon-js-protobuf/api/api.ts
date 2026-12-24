@@ -825,6 +825,8 @@ export interface ClanUserList {
   cursor: string;
   /** clan id */
   clan_id: string;
+  total_count: number;
+  has_more: boolean;
 }
 
 /** A single user-role pair. */
@@ -4360,6 +4362,7 @@ export interface GetPollResponse {
   voter_details: PollVoterDetail[];
 }
 
+/** Deprecated: kept for backwards compatibility with ListDataSocket. */
 export interface ListUserOnlineRequest {
   clan_id: string;
   limit: number;
@@ -9277,7 +9280,7 @@ export const ChannelAttachmentList = {
 };
 
 function createBaseClanUserList(): ClanUserList {
-  return { clan_users: [], cursor: "", clan_id: "0" };
+  return { clan_users: [], cursor: "", clan_id: "0", total_count: 0, has_more: false };
 }
 
 export const ClanUserList = {
@@ -9290,6 +9293,12 @@ export const ClanUserList = {
     }
     if (message.clan_id !== "0") {
       writer.uint32(24).int64(message.clan_id);
+    }
+    if (message.total_count !== 0) {
+      writer.uint32(32).int32(message.total_count);
+    }
+    if (message.has_more !== false) {
+      writer.uint32(40).bool(message.has_more);
     }
     return writer;
   },
@@ -9322,6 +9331,20 @@ export const ClanUserList = {
 
           message.clan_id = longToString(reader.int64() as Long);
           continue;
+        case 4:
+          if (tag !== 32) {
+            break;
+          }
+
+          message.total_count = reader.int32();
+          continue;
+        case 5:
+          if (tag !== 40) {
+            break;
+          }
+
+          message.has_more = reader.bool();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -9338,6 +9361,8 @@ export const ClanUserList = {
         : [],
       cursor: isSet(object.cursor) ? globalThis.String(object.cursor) : "",
       clan_id: isSet(object.clan_id) ? globalThis.String(object.clan_id) : "0",
+      total_count: isSet(object.total_count) ? globalThis.Number(object.total_count) : 0,
+      has_more: isSet(object.has_more) ? globalThis.Boolean(object.has_more) : false,
     };
   },
 
@@ -9352,6 +9377,12 @@ export const ClanUserList = {
     if (message.clan_id !== "0") {
       obj.clan_id = message.clan_id;
     }
+    if (message.total_count !== 0) {
+      obj.total_count = Math.round(message.total_count);
+    }
+    if (message.has_more !== false) {
+      obj.has_more = message.has_more;
+    }
     return obj;
   },
 
@@ -9363,6 +9394,8 @@ export const ClanUserList = {
     message.clan_users = object.clan_users?.map((e) => ClanUserList_ClanUser.fromPartial(e)) || [];
     message.cursor = object.cursor ?? "";
     message.clan_id = object.clan_id ?? "0";
+    message.total_count = object.total_count ?? 0;
+    message.has_more = object.has_more ?? false;
     return message;
   },
 };
