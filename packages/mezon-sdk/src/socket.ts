@@ -54,7 +54,6 @@ import { EventEmitter } from "stream";
 import HandleEvent from "./message-socket-events";
 import * as rtproto from "./rtapi/realtime";
 import { decodeAttachments, decodeMentions, decodeReactions, decodeRefs, safeJSONParse } from "./utils";
-import { resolveMessageAttachments } from "./utils/attachment";
 
 export interface ChannelMessage {
   //The unique ID of this message.
@@ -211,7 +210,6 @@ export class MezonTransport implements Socket {
   private _connectPromise?: Promise<Session>;
   private _heartbeatTimer?: ReturnType<typeof setTimeout>;
   private _hasConnectedOnce: boolean = false;
-  private readonly channelMessageQueues = new Map<string, Promise<void>>();
   private _handleEventsBound: boolean = false;
 
   public socketEvents: EventEmitter = new EventEmitter();
@@ -488,36 +486,19 @@ export class MezonTransport implements Socket {
   }
 
   private emitChannelMessage(message: ChannelMessage): void {
-    const channelId = message.channel_id;
-    const pending = this.channelMessageQueues.get(channelId);
     const uploadFinished =
       message.code === TypeMessage.ChatUpdate &&
       !message.attachments?.length &&
       Array.isArray(message.content?.presign_finish) &&
       message.content.presign_finish.length > 0;
-    if (!pending && !message.attachments?.length && !uploadFinished) {
-      this.socketEvents.emit(InternalEventsSocket.ChannelMessage, message);
-      return;
-    }
-
-    // Probe concurrently, but a content-only upload edit needs the original saved first.
-    const previous = pending ?? Promise.resolve();
-    const resolved = (
-      uploadFinished
-        ? previous.then(() => resolveMessageAttachments(this.restoreUploadAttachments(message)))
-        : resolveMessageAttachments(message)
-    ).catch(() => message);
-    const task = previous
-      .then(async () => {
-        this.socketEvents.emit(InternalEventsSocket.ChannelMessage, await resolved);
-      })
-      .catch((error) => console.error("[mezon-sdk] Channel message handler failed", error));
-    this.channelMessageQueues.set(channelId, task);
-    void task.then(() => {
-      if (this.channelMessageQueues.get(channelId) === task) {
-        this.channelMessageQueues.delete(channelId);
+    if (uploadFinished) {
+      try {
+        message = this.restoreUploadAttachments(message);
+      } catch {
+        // A local cache failure must not prevent delivery of the original event.
       }
-    });
+    }
+    this.socketEvents.emit(InternalEventsSocket.ChannelMessage, message);
   }
 
   private restoreUploadAttachments(message: ChannelMessage): ChannelMessage {

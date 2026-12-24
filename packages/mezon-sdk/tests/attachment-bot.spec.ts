@@ -144,7 +144,7 @@ describe("bot-facing HLS attachment contract", () => {
     return message;
   }
 
-  it("lets a bot consume the signed HLS playlist after the original video has been deleted", async () => {
+  it("lets a bot request the signed HLS playlist after receiving a video without a CDN check", async () => {
     fetchMock.mockImplementation(async (url) => {
       const source = String(url);
       return source.startsWith(MASTER)
@@ -154,7 +154,10 @@ describe("bot-facing HLS attachment contract", () => {
     const message = await receive([
       { url: `${VIDEO}${SIGNATURE}`, filetype: "video/mp4" },
     ]);
-    const attachment = message.attachments![0];
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(message.attachments?.[0].hls_url).toBeUndefined();
+    const resolved = await resolveMessageAttachments(message);
+    const attachment = resolved.attachments![0];
     expect(attachment.url).toBe(`${VIDEO}${SIGNATURE}`);
     expect(attachment.hls_url).toBe(`${MASTER}${SIGNATURE}`);
     const response = await fetch(attachment.hls_url ?? attachment.url!);
@@ -164,10 +167,13 @@ describe("bot-facing HLS attachment contract", () => {
       fetchMock.mock.calls.some(([url]) => String(url).startsWith(VIDEO)),
     ).toBe(false);
     expect(database.saveMessage).toHaveBeenCalledWith(message);
-    expect(channel.messages.get("3")?.attachments?.[0]).toEqual(attachment);
+    expect(channel.messages.get("3")?.attachments?.[0]).toEqual(
+      message.attachments![0],
+    );
+    expect(message.attachments?.[0].hls_url).toBeUndefined();
   });
 
-  it("exposes the ingest index to the bot, the database and the channel cache", async () => {
+  it("resolves the ingest index on demand without mutating the database or cache", async () => {
     fetchMock.mockImplementation(async (url) =>
       String(url).startsWith(INDEX)
         ? new Response(PLAYLIST)
@@ -177,9 +183,12 @@ describe("bot-facing HLS attachment contract", () => {
       [{ url: `${VIDEO}${SIGNATURE}`, filetype: "video/mp4" }],
       { presign_ingest: ["123_clip"] },
     );
-    expect(message.attachments?.[0].hls_url).toBe(INDEX);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const resolved = await resolveMessageAttachments(message);
+    expect(resolved.attachments?.[0].hls_url).toBe(INDEX);
     expect(database.saveMessage).toHaveBeenCalledWith(message);
-    expect(channel.messages.get("3")?.attachments?.[0].hls_url).toBe(INDEX);
+    expect(message.attachments?.[0].hls_url).toBeUndefined();
+    expect(channel.messages.get("3")?.attachments?.[0].hls_url).toBeUndefined();
   });
 
   it("keeps a normal file's original link and metadata without probing the CDN", async () => {
@@ -198,9 +207,11 @@ describe("bot-facing HLS attachment contract", () => {
   it("allows the bot to recheck through the public SDK API once conversion completes", async () => {
     fetchMock.mockResolvedValueOnce(new Response("missing", { status: 404 }));
     const message = await receive([{ url: VIDEO, filetype: "video/mp4" }]);
-    expect(message.attachments?.[0].hls_url).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const initial = await resolveMessageAttachments(message);
+    expect(initial.attachments?.[0].hls_url).toBeUndefined();
     fetchMock.mockResolvedValue(new Response(PLAYLIST));
-    const resolved = await resolveMessageAttachments(message);
+    const resolved = await resolveMessageAttachments(initial);
     expect(resolved.attachments?.[0].hls_url).toBe(MASTER);
     expect(resolved.attachments?.[0].url).toBe(VIDEO);
     expect(message.attachments?.[0].hls_url).toBeUndefined();
@@ -210,7 +221,7 @@ describe("bot-facing HLS attachment contract", () => {
     { ingest: true, expected: INDEX },
     { ingest: false, expected: MASTER },
   ])(
-    "rechecks a pending video on a content-only upload completion (ingest=$ingest)",
+    "restores a pending video on upload completion for on-demand resolution (ingest=$ingest)",
     async ({ ingest, expected }) => {
       const video = { url: VIDEO, filename: "clip.mp4", filetype: "video" };
       const markers = ingest ? { presign_ingest: ["123_clip"] } : {};
@@ -220,6 +231,10 @@ describe("bot-facing HLS attachment contract", () => {
         presign_finish: [],
         ...markers,
       });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(
+        (await resolveMessageAttachments(pending)).attachments?.[0].hls_url,
+      ).toBeUndefined();
       expect(pending.attachments?.[0].hls_url).toBeUndefined();
       jest.mocked(database.getMessageById).mockReturnValue(pending);
       fetchMock.mockImplementation(async (url) =>
@@ -236,17 +251,18 @@ describe("bot-facing HLS attachment contract", () => {
         1,
       );
       expect(database.getMessageById).toHaveBeenCalledWith("3", "2", "0");
-      expect(finished.attachments?.[0]).toMatchObject({
-        ...video,
-        hls_url: expected,
-      });
+      expect(finished.attachments?.[0]).toMatchObject(video);
+      expect(finished.attachments?.[0].hls_url).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(finished.content).toMatchObject({
         presign_finish: ["123_clip"],
         ...markers,
       });
-      expect(channel.messages.get("3")?.attachments?.[0].hls_url).toBe(
-        expected,
-      );
+      const resolved = await resolveMessageAttachments(finished);
+      expect(resolved.attachments?.[0].hls_url).toBe(expected);
+      expect(
+        channel.messages.get("3")?.attachments?.[0].hls_url,
+      ).toBeUndefined();
       expect(database.saveMessage).toHaveBeenLastCalledWith(finished);
     },
   );
@@ -274,8 +290,13 @@ describe("bot-facing HLS attachment contract", () => {
 
   it("preserves the cached Message API when the bot rechecks an attachment", async () => {
     fetchMock.mockResolvedValueOnce(new Response("missing", { status: 404 }));
-    await receive([{ url: VIDEO, filetype: "video" }]);
+    const message = await receive([{ url: VIDEO, filetype: "video" }]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      (await resolveMessageAttachments(message)).attachments?.[0].hls_url,
+    ).toBeUndefined();
     const cached = await channel.messages.fetch("3");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     fetchMock.mockResolvedValueOnce(new Response(PLAYLIST));
     const refreshed = await resolveMessageAttachments(cached);
     expect(refreshed.message_id).toBe("3");

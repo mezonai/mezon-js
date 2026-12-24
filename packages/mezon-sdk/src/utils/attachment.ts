@@ -133,7 +133,7 @@ async function probePlaylist(url: string): Promise<boolean> {
 }
 
 /**
- * Resolve a video's HLS source without changing its original `url`.
+ * Check the CDN for a video's HLS source on demand without changing its original `url`.
  * Call again to check a video that was still uploading or converting when received.
  */
 export async function resolveAttachment<T extends ApiMessageAttachment>(
@@ -161,7 +161,7 @@ export async function resolveAttachment<T extends ApiMessageAttachment>(
   return { ...attachment, hls_url: hlsUrl };
 }
 
-/** Resolve all attachments before exposing a received or cached message to a bot. */
+/** Check a received or cached message's attachments on demand without mutating it. */
 export async function resolveMessageAttachments<
   T extends {
     attachments?: ApiMessageAttachment[];

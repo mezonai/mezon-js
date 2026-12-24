@@ -1,8 +1,9 @@
-import { EventEmitter, once } from "events";
+import { once } from "events";
 import { MessageAttachmentList } from "../src/api/api";
 import { InternalEventsSocket } from "../src/constants";
 import { MezonTransport } from "../src/socket";
 import { TextChannel } from "../src/mezon-client/structures/TextChannel";
+import { resolveMessageAttachments } from "../src/utils/attachment";
 import type {
   ApiChannelDescription,
   ApiMessageAttachment,
@@ -47,7 +48,7 @@ describe("HLS attachments in SDK messages", () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each(["protobuf", "json", "json-array"])(
-    "exposes HLS metadata before delivering a %s attachment event",
+    "delivers a %s attachment event without probing the CDN",
     async (format) => {
       const bytes =
         format === "protobuf"
@@ -65,10 +66,12 @@ describe("HLS attachments in SDK messages", () => {
       );
       dispatch(transport, "message-1", bytes);
       const [message] = await received;
-      expect(message.attachments[0]).toMatchObject({
-        ...video,
-        hls_url: MASTER,
-      });
+      expect(message.attachments[0]).toMatchObject(video);
+      expect(message.attachments[0].hls_url).toBeUndefined();
+      expect(fetchMock).not.toHaveBeenCalled();
+      const resolved = await resolveMessageAttachments(message);
+      expect(resolved.attachments?.[0].hls_url).toBe(MASTER);
+      expect(message.attachments[0].hls_url).toBeUndefined();
     },
   );
 
@@ -105,12 +108,14 @@ describe("HLS attachments in SDK messages", () => {
       presign_ingest: ["123_clip"],
     });
     const [message] = await received;
-    expect(message.attachments[0].hls_url).toBe(
+    expect(fetchMock).not.toHaveBeenCalled();
+    const resolved = await resolveMessageAttachments(message);
+    expect(resolved.attachments?.[0].hls_url).toBe(
       "https://cdn.mezon.ai/hls/folder/123_clip.mp4/index.m3u8",
     );
   });
 
-  it("delivers channel messages in order while other channels remain responsive", async () => {
+  it("delivers every channel's messages immediately while a bot's HLS check is pending", async () => {
     let finishProbe!: (response: Response) => void;
     fetchMock.mockImplementationOnce(
       () =>
@@ -119,44 +124,42 @@ describe("HLS attachments in SDK messages", () => {
         }),
     );
     const received: string[] = [];
-    const completed = new EventEmitter();
+    let videoMessage!: ChannelMessage;
     transport.socketEvents.on(
       InternalEventsSocket.ChannelMessage,
       (message: ChannelMessage) => {
         received.push(message.message_id!);
-        if (received.length === 4) completed.emit("done");
+        if (message.message_id === "slow-video") videoMessage = message;
       },
     );
-    const done = once(completed, "done");
     const bytes = MessageAttachmentList.encode(
       MessageAttachmentList.fromPartial({ attachments: [video] }),
     ).finish();
     dispatch(transport, "slow-video", bytes);
+    expect(received).toEqual(["slow-video"]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const pending = resolveMessageAttachments(videoMessage);
     dispatch(transport, "next-video", bytes);
     dispatch(transport, "next-text");
     dispatch(transport, "other-channel", undefined, "channel-2");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(received).toEqual(["other-channel"]);
-    finishProbe(new Response("#EXTM3U\n"));
-    await done;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(received).toEqual([
-      "other-channel",
       "slow-video",
       "next-video",
       "next-text",
+      "other-channel",
     ]);
+    finishProbe(new Response("#EXTM3U\n"));
+    expect((await pending).attachments?.[0].hls_url).toBe(MASTER);
   });
 
   it("still delivers a video and the following message when the CDN fails", async () => {
     fetchMock.mockRejectedValue(new TypeError("offline"));
     const messages: ChannelMessage[] = [];
-    const completed = new EventEmitter();
-    const done = once(completed, "done");
     transport.socketEvents.on(
       InternalEventsSocket.ChannelMessage,
       (message: ChannelMessage) => {
         messages.push(message);
-        if (messages.length === 2) completed.emit("done");
       },
     );
     const bytes = MessageAttachmentList.encode(
@@ -164,16 +167,19 @@ describe("HLS attachments in SDK messages", () => {
     ).finish();
     dispatch(transport, "video", bytes);
     dispatch(transport, "text");
-    await done;
     expect(messages.map((message) => message.message_id)).toEqual([
       "video",
       "text",
     ]);
     expect(messages[0].attachments?.[0]).toMatchObject(video);
     expect(messages[0].attachments?.[0].hls_url).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      (await resolveMessageAttachments(messages[0])).attachments?.[0].hls_url,
+    ).toBeUndefined();
   });
 
-  it("resolves an old database attachment when fetching a message into the channel cache", async () => {
+  it("fetches an old database attachment without probing until the bot requests HLS", async () => {
     const stored = {
       id: "message-1",
       content: { t: "video" },
@@ -188,7 +194,8 @@ describe("HLS attachments in SDK messages", () => {
       database as any,
     );
     const message = await channel.messages.fetch("message-1");
-    expect(message.attachments?.[0]).toEqual({ ...video, hls_url: MASTER });
+    expect(message.attachments?.[0]).toEqual(video);
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(channel.messages.get("message-1")).toBe(message);
     expect(stored.attachments[0]).not.toHaveProperty("hls_url");
     expect(database.getMessageById).toHaveBeenCalledWith(
@@ -196,5 +203,43 @@ describe("HLS attachments in SDK messages", () => {
       "channel-1",
       "clan-1",
     );
+    const resolved = await resolveMessageAttachments(message);
+    expect(resolved.attachments?.[0].hls_url).toBe(MASTER);
+    expect(resolved.reply).toBe(message.reply);
+    expect(channel.messages.get("message-1")?.attachments?.[0]).toEqual(video);
+  });
+
+  it("delivers an upload completion even when the local database is unavailable", () => {
+    transport = new MezonTransport(
+      "localhost",
+      "0",
+      false,
+      undefined,
+      undefined,
+      {
+        getMessageById: jest.fn(() => {
+          throw new Error("database unavailable");
+        }),
+      },
+    );
+    const messages: ChannelMessage[] = [];
+    transport.socketEvents.on(
+      InternalEventsSocket.ChannelMessage,
+      (message) => {
+        messages.push(message);
+      },
+    );
+    (transport as any).dispatchInboundEvents({
+      channel_message: {
+        message_id: "message-1",
+        channel_id: "channel-1",
+        sender_id: "sender-1",
+        code: 1,
+        content: JSON.stringify({ presign_finish: ["123_clip"] }),
+      },
+    });
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message_id).toBe("message-1");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -281,7 +281,7 @@ export interface ApiMessageAttachment {
   size?: number;
   //
   url?: string;
-  /** SDK-computed, verified HLS playlist. Use `hls_url ?? url` as the video source. */
+  /** Verified HLS playlist returned by resolveAttachment / resolveMessageAttachments. Use `hls_url ?? url`. */
   hls_url?: string;
   //
   width?: number;

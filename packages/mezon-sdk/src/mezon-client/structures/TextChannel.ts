@@ -16,7 +16,6 @@ import { AsyncThrottleQueue } from "../utils/AsyncThrottleQueue";
 import { CacheManager } from "../utils/CacheManager";
 import { Clan } from "./Clan";
 import { Message } from "./Message";
-import { resolveMessageAttachments } from "../../utils/attachment";
 
 export class TextChannel {
   public id: string | undefined;
@@ -63,7 +62,7 @@ export class TextChannel {
         throw Error(`Message ${message_id} not found on channel ${this.id}!`);
       }
       const newMessage = new Message(
-        await resolveMessageAttachments(messageDb),
+        messageDb,
         this,
         this.socketManager,
         this.messageQueue,

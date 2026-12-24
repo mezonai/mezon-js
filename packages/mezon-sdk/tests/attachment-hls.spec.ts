@@ -264,7 +264,7 @@ describe("video attachment HLS sources", () => {
         }),
     );
     const pending = resolveMessageAttachments({ attachments: [video] });
-    await jest.advanceTimersByTimeAsync(5000);
+    jest.advanceTimersByTime(5000);
     expect((await pending).attachments?.[0]).toEqual({
       ...video,
       hls_url: undefined,
@@ -295,7 +295,9 @@ describe("video attachment HLS sources", () => {
         ),
     );
     const pending = resolveAttachment(video);
-    await jest.advanceTimersByTimeAsync(5000);
+    // Let fetch resolve and install the body's abort listener before the timeout.
+    await Promise.resolve();
+    jest.advanceTimersByTime(5000);
     expect((await pending).hls_url).toBeUndefined();
     expect(jest.getTimerCount()).toBe(0);
   });
