@@ -16,7 +16,7 @@ export class ChatWidget {
    private loginView: LoginView | null = null;
    private isAuthenticated: boolean = false;
    private onLoginRequest: (() => void) | null = null;
-   private onClose: (() => void) | null = null;
+   private onOpenChange: ((isOpen: boolean) => void) | null = null;
    private iconHeader: string = headerIconSvg;
    private chatService: ChatService | null = null;
    private destroyed: boolean = false;
@@ -25,7 +25,7 @@ export class ChatWidget {
       config: MezonLightChatConfig,
       onLoginRequest: () => void,
       savedSession?: any,
-      onClose?: () => void,
+      onOpenChange?: (isOpen: boolean) => void,
       iconHeader?: string,
    ) {
       this.config = config;
@@ -34,7 +34,7 @@ export class ChatWidget {
       }
 
       this.onLoginRequest = onLoginRequest;
-      this.onClose = onClose ?? null;
+      this.onOpenChange = onOpenChange ?? null;
       this.container = this.createContainer();
       this.messagesContainer = this.container.querySelector('.mlc-messages')!;
       this.inputElement = this.container.querySelector('.mlc-input')!;
@@ -160,12 +160,7 @@ export class ChatWidget {
       const closeBtn = this.container.querySelector('.mlc-close-btn');
       const sendBtn = this.container.querySelector('.mlc-send-btn');
 
-      closeBtn?.addEventListener('click', () => {
-         this.close();
-         if (this.onClose) {
-            this.onClose();
-         }
-      });
+      closeBtn?.addEventListener('click', () => this.close());
       sendBtn?.addEventListener('click', () => this.sendMessage());
 
       this.inputElement.addEventListener('keydown', (e) => {
@@ -319,15 +314,20 @@ export class ChatWidget {
    }
 
    public open(): void {
-      this.container.classList.add('open');
+      this.setOpen(true);
    }
 
    public close(): void {
-      this.container.classList.remove('open');
+      this.setOpen(false);
    }
 
    public toggle(): void {
-      this.container.classList.toggle('open');
+      this.setOpen(!this.container.classList.contains('open'));
+   }
+
+   private setOpen(isOpen: boolean): void {
+      this.container.classList.toggle('open', isOpen);
+      this.onOpenChange?.(isOpen);
    }
 
    private async sendMessage(): Promise<void> {

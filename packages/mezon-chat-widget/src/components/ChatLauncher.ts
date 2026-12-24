@@ -12,10 +12,7 @@ export class ChatLauncher {
       if (iconChat) this.iconChat = iconChat;
 
       this.button = this.createButton();
-      this.button.addEventListener('click', () => {
-         this.toggle();
-         onClick();
-      });
+      this.button.addEventListener('click', onClick);
    }
 
    private createButton(): HTMLButtonElement {
@@ -68,8 +65,8 @@ export class ChatLauncher {
       this.button.appendChild(img);
    }
 
-   public toggle(): void {
-      this.isOpen = !this.isOpen;
+   public setOpen(isOpen: boolean): void {
+      this.isOpen = isOpen;
 
       this.setIcon(this.isOpen ? closeIconSvg : this.iconChat);
 

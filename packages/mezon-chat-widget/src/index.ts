@@ -42,7 +42,7 @@ export class MezonLightChat {
          this.config,
          () => this.handleLoginRequest(),
          savedSession,
-         () => this.launcher?.toggle(),
+         (isOpen) => this.launcher?.setOpen(isOpen),
          this.config.iconHeader,
       );
       this.launcher = new ChatLauncher(() => {
@@ -122,12 +122,10 @@ export class MezonLightChat {
 
    public open(): void {
       this.widget?.open();
-      this.launcher?.toggle();
    }
 
    public close(): void {
       this.widget?.close();
-      this.launcher?.toggle();
    }
 
    public logout(): void {
@@ -139,13 +137,14 @@ export class MezonLightChat {
             this.config,
             () => this.handleLoginRequest(),
             undefined,
-            () => this.launcher?.toggle(),
+            (isOpen) => this.launcher?.setOpen(isOpen),
             this.config.iconHeader,
          );
          this.container.insertBefore(
             this.widget.getContainer(),
             this.launcher?.getButton() || null,
          );
+         this.launcher?.setOpen(false);
       } else {
          this.widget?.destroy();
          new StorageService().clear();
