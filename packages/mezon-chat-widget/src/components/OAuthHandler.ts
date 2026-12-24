@@ -3,9 +3,17 @@ import { MezonLightChatConfig, OAuthTokens, UserInfo } from '../types';
 import { MezonChatElement } from '..';
 const defaultServerKey = 'HTTP3m3zonPr0dkey:';
 
+type LoginResult = { client: LightClient; user: UserInfo } | null;
+
 export class OAuthHandler {
   private config: MezonLightChatConfig;
   private popup: Window | null = null;
+  private popupWatcher: number | undefined;
+  private blockedAuthUrl: string | null = null;
+  private pendingLogin: {
+    resolve: (result: LoginResult) => void;
+    reject: (error: unknown) => void;
+  } | null = null;
   private authEpoch: number = 0;
 
   constructor(config: MezonLightChatConfig) {
@@ -19,51 +27,86 @@ export class OAuthHandler {
         return;
       }
       if (event.data && event.data.type === 'MEZON_LOGIN_SUCCESS') {
+        this.releasePopup();
         this.handleLoginSuccess(event.data.data);
       }
     });
   }
 
-  public async login(): Promise<{ client: LightClient; user: UserInfo } | null> {
+  public async login(): Promise<LoginResult> {
+    this.cancelPendingLogin();
     const epoch = this.authEpoch;
     return new Promise((resolve, reject) => {
       const oauthPath = this.config.apiOauthPath ?? 'api/auth/url';
       const full = this.config.apiBaseUrl.replace(/\/+$/, '') + '/' + oauthPath.replace(/^\/+/, ''); 
       const url = new URL(full).toString();
 
+      this.pendingLogin = { resolve, reject };
+
+      if (this.blockedAuthUrl) {
+        const authUrl = this.blockedAuthUrl;
+        this.blockedAuthUrl = null;
+        this.openPopup(authUrl);
+        return;
+      }
+
       fetch(url)
         .then(res => res.json())
         .then(data => {
           if (epoch !== this.authEpoch) {
-            resolve(null);
             return;
           }
-          const width = 500;
-          const height = 600;
-          const left = (window.screen.width / 2) - (width / 2);
-          const top = (window.screen.height / 2) - (height / 2);
-
-          this.popup = window.open(
-            data.url,
-            'MezonLogin',
-            `width=${width},height=${height},top=${top},left=${left}`
-          );
-
-          (window as any).__mezonLoginResolve = resolve;
-          (window as any).__mezonLoginReject = reject;
+          if (!data?.url) {
+            throw new Error('The auth URL response has no url');
+          }
+          this.openPopup(data.url);
         })
         .catch(err => {
           if (epoch !== this.authEpoch) {
-            resolve(null);
             return;
           }
           console.error('Failed to get auth URL:', err);
           if (this.config.onError) {
             this.config.onError(err);
           }
+          this.pendingLogin = null;
           reject(err);
         });
     });
+  }
+
+  private openPopup(authUrl: string): void {
+    const width = 500;
+    const height = 600;
+    const left = (window.screen.width / 2) - (width / 2);
+    const top = (window.screen.height / 2) - (height / 2);
+
+    this.popup = window.open(
+      authUrl,
+      '_blank',
+      `width=${width},height=${height},top=${top},left=${left}`
+    );
+    if (!this.popup) {
+      this.blockedAuthUrl = authUrl;
+      this.pendingLogin?.reject(new Error('The login popup was blocked by the browser, click again to open it'));
+      this.pendingLogin = null;
+      return;
+    }
+    this.watchPopup(this.popup);
+  }
+
+  private watchPopup(popup: Window): void {
+    let closedChecks = 0;
+    this.popupWatcher = window.setInterval(() => {
+      if (popup.closed && ++closedChecks > 1) {
+        this.cancelPendingLogin();
+      }
+    }, 500);
+  }
+
+  private releasePopup(): void {
+    window.clearInterval(this.popupWatcher);
+    this.popup = null;
   }
 
   private async handleLoginSuccess(rawData: any): Promise<void> {
@@ -94,12 +137,8 @@ export class OAuthHandler {
         this.config.onLogin(user);
       }
 
-      const resolve = (window as any).__mezonLoginResolve;
-      if (resolve) {
-        resolve({ client, user });
-        delete (window as any).__mezonLoginResolve;
-        delete (window as any).__mezonLoginReject;
-      }
+      this.pendingLogin?.resolve({ client, user });
+      this.pendingLogin = null;
     } catch (error) {
       if (epoch !== this.authEpoch) {
         return;
@@ -109,24 +148,17 @@ export class OAuthHandler {
         this.config.onError(error as Error);
       }
 
-      const reject = (window as any).__mezonLoginReject;
-      if (reject) {
-        reject(error);
-        delete (window as any).__mezonLoginResolve;
-        delete (window as any).__mezonLoginReject;
-      }
+      this.pendingLogin?.reject(error);
+      this.pendingLogin = null;
     }
   }
 
   public cancelPendingLogin(): void {
     this.authEpoch++;
-    this.popup = null;
-    const resolve = (window as any).__mezonLoginResolve;
-    delete (window as any).__mezonLoginResolve;
-    delete (window as any).__mezonLoginReject;
-    if (resolve) {
-      resolve(null);
-    }
+    this.popup?.close();
+    this.releasePopup();
+    this.pendingLogin?.resolve(null);
+    this.pendingLogin = null;
   }
 
   public logout(): void {
