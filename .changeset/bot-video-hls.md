@@ -6,4 +6,4 @@ Expose on-demand attachment resolvers that return a verified `hls_url` for recei
 
 The SDK computes this metadata locally without a backend or protobuf schema change. It preserves both protobuf and legacy JSON-array attachments and restores stored files on content-only upload completion events so bots can resolve them when needed.
 
-After publishing, notify the Mezube (MEZON-1224) and mezon-komu (MEZON-1225) maintainers to update `mezon-sdk`, call `resolveAttachment` or `resolveMessageAttachments` when consuming videos, and read `attachment.hls_url ?? attachment.url` from the resolver result. Bots that reuse pending attachments should call the resolver again when the upload finishes. HLS URLs require a consumer that can read playlists.
+Bots that read video attachments should call `resolveAttachment` or `resolveMessageAttachments` and use `attachment.hls_url ?? attachment.url` from the result. Call the resolver again when a pending upload finishes. HLS URLs need a consumer that can read playlists.

@@ -56,7 +56,7 @@ A missing `hls_url` in a resolver result means the playlist could not be verifie
 
 For a custom Mezon CDN, set `NX_MEZON_CDN_URL` to the same CDN origin as the web client. `getHlsMasterPlaylistUrl` and `getHlsIndexPlaylistUrl` are also exported to build candidate URLs without probing them. Constructing a URL does not confirm that a playlist exists.
 
-After this release is published, maintainers of Mezube (MEZON-1224) and mezon-komu (MEZON-1225) should update `mezon-sdk`, call a resolver when consuming videos, and select `hls_url ?? url` from its result. An HLS source is a playlist and needs an HLS-capable player or downloader.
+An HLS source is a playlist and needs an HLS-capable player or downloader.
 
 ### Authenticate
 
