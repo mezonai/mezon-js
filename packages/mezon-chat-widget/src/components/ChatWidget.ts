@@ -58,6 +58,7 @@ export class ChatWidget {
             token: session.token,
             refresh_token: session.refresh_token,
             api_url: session.api_url,
+            ws_url: session.ws_url,
             user_id: session.user_id,
             serverkey: defaultServerKey,
          });

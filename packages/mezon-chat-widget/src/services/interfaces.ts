@@ -20,6 +20,7 @@ export interface SessionData {
   token: string;
   refresh_token: string;
   api_url: string;
+  ws_url: string;
   user_id: string;
   username?: string;
   name?: string;
