@@ -5,6 +5,8 @@ import {
   ApiMessageMention,
   ApiMessageReaction,
   ApiMessageRef,
+  EphemeralMessageData,
+  ReplyMessageData,
   TokenSentEvent,
 } from "./client";
 import { Session } from "../session";
@@ -249,6 +251,13 @@ export interface ChannelMessageAck {
   update_time: string;
   /** True if the chat message has been stored in history. */
   persistence: boolean;
+  /** Every message of a long text that was sent in parts, the first one included. */
+  parts?: SentMessagePart[];
+}
+
+export interface SentMessagePart {
+  ack: ChannelMessageAck;
+  data: ReplyMessageData | EphemeralMessageData;
 }
 
 /** Send a message to a realtime chat channel. */

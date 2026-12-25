@@ -3,17 +3,30 @@ import {
   DEFAULT_API_QUEUE_DELAY_MS,
   MezonApi,
 } from "../../api";
-import { ChannelStreamMode, ChannelType, Events } from "../../constants";
+import {
+  ApiNameEnum,
+  ChannelStreamMode,
+  ChannelType,
+  Events,
+} from "../../constants";
+import { ChannelMessageUpdate } from "../../rtapi/realtime";
 import { MezonTransport } from "../../socket";
-import { MezonNetworkAdapter } from "../../transport/abridged_tcp_adapter";
+import {
+  MAX_SEND_FRAME_LENGTH,
+  MezonNetworkAdapter,
+  assertFrameFits,
+  sendFrameLength,
+} from "../../transport/abridged_tcp_adapter";
 import { Session } from "../../session";
 import { Clan } from "../structures/Clan";
 import {
   ApiClanDesc,
+  ChannelMessageAck,
   EphemeralMessageData,
   ReactMessageData,
   RemoveMessageData,
   ReplyMessageData,
+  SentMessagePart,
   UpdateMessageData,
 } from "../../interfaces";
 import { AsyncThrottleQueue } from "../utils/AsyncThrottleQueue";
@@ -24,6 +37,56 @@ import {
   parseTcpUrl,
   sleep,
 } from "../../utils/helper";
+import {
+  MAX_PART_BYTES,
+  MIN_PART_BYTES,
+  assertTextLength,
+  shortenQuote,
+  splitMessage,
+} from "../../utils/split_message";
+
+const LARGEST_CID = 0xffff;
+
+function chatFrameLength(message: ReplyMessageData): number {
+  return sendFrameLength({
+    cid: LARGEST_CID,
+    channel_message_send: {
+      ...message,
+      content: JSON.stringify(message.content),
+    },
+  });
+}
+
+function ephemeralFrameLength(message: EphemeralMessageData): number {
+  return sendFrameLength({
+    cid: LARGEST_CID,
+    ephemeral_message_send: {
+      receiver_ids: ([] as string[]).concat(message.receiver_id),
+      message: {
+        ...message,
+        id: message.message_id,
+        content: JSON.stringify(message.content),
+      },
+    },
+  });
+}
+
+function updateFrameLength(message: UpdateMessageData): number {
+  return sendFrameLength({
+    cid: LARGEST_CID,
+    api_request_event: {
+      api_index: ApiNameEnum.UpdateChannelMessage,
+      api_name: "UpdateChannelMessage",
+      body: ChannelMessageUpdate.encode(
+        ChannelMessageUpdate.fromPartial({
+          ...message,
+          content: JSON.stringify(message.content),
+          hide_editted: message.hideEditted,
+        } as any),
+      ).finish(),
+    },
+  });
+}
 
 export class SocketManager {
   [key: string]: any;
@@ -32,6 +95,7 @@ export class SocketManager {
   private isRetrying = false;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private eventsBound = false;
+  private readonly longWrites = new Map<string, Promise<void>>();
   constructor(
     private apiClient: MezonApi,
     private messageQueue: AsyncThrottleQueue,
@@ -317,15 +381,94 @@ export class SocketManager {
     );
   }
 
-  async writeChatMessage(dataWriteMessage: ReplyMessageData) {
-    const currentContentLength = JSON.stringify(
-      dataWriteMessage.content ?? {},
-    ).length;
-    if (currentContentLength > 4000)
-      throw new Error(
-        `message.content exceeds the allowed length! Content exceeds allowed length. Maximum total of 4000 characters. Current length: ${currentContentLength}!`,
-      );
+  private writeInOrder<T>(
+    channelId: string,
+    isLong: boolean,
+    write: () => Promise<T>,
+  ): Promise<T> {
+    const previous = this.longWrites.get(channelId);
+    if (!previous && !isLong) return write();
 
+    const result = (previous ?? Promise.resolve()).then(write);
+    const settled = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.longWrites.set(channelId, settled);
+    void settled.then(() => {
+      if (this.longWrites.get(channelId) === settled) {
+        this.longWrites.delete(channelId);
+      }
+    });
+    return result;
+  }
+
+  private async writeParts<T extends SentMessagePart["data"]>(
+    parts: T[],
+    write: (part: T) => Promise<ChannelMessageAck>,
+  ): Promise<ChannelMessageAck> {
+    const sent: SentMessagePart[] = [];
+    for (const part of parts) {
+      try {
+        sent.push({ ack: await write(part), data: part });
+      } catch (error: any) {
+        if (sent.length === 0) throw error;
+        const reason = formatErrorMessage(error?.error ?? error);
+        throw Object.assign(
+          new Error(
+            `Message part ${sent.length + 1} of ${parts.length} was not sent: ${reason}`,
+          ),
+          { cause: error, parts: sent },
+        );
+      }
+    }
+    return sent.length > 1 ? { ...sent[0].ack, parts: sent } : sent[0].ack;
+  }
+
+  async writeChatMessage(
+    dataWriteMessage: ReplyMessageData,
+  ): Promise<ChannelMessageAck> {
+    const fits = (message: ReplyMessageData) =>
+      chatFrameLength(message) <= MAX_SEND_FRAME_LENGTH;
+    if (fits(dataWriteMessage)) {
+      return this.writeInOrder(dataWriteMessage.channel_id, false, () =>
+        this.sendChatMessage(dataWriteMessage),
+      );
+    }
+
+    const parts = splitMessage(dataWriteMessage);
+    return this.writeInOrder(dataWriteMessage.channel_id, true, () =>
+      this.writeParts(parts, (part) =>
+        fits(part) ? this.sendChatMessage(part) : this.postChatMessage(part),
+      ),
+    );
+  }
+
+  private async postChatMessage(
+    message: ReplyMessageData,
+  ): Promise<ChannelMessageAck> {
+    const session = await this.client.ensureValidSession();
+    return this.apiClient.sendChannelMessage(
+      session.token,
+      message.clan_id,
+      message.channel_id,
+      message.mode,
+      message.is_public,
+      JSON.stringify(message.content),
+      message.mentions,
+      message.attachments,
+      message.references,
+      message.anonymous_message,
+      message.mention_everyone,
+      message.avatar,
+      message.code,
+      message.topic_id,
+    );
+  }
+
+  private async sendChatMessage(
+    dataWriteMessage: ReplyMessageData,
+  ): Promise<ChannelMessageAck> {
     const send = () =>
       this.socket.writeChatMessage(
         dataWriteMessage.clan_id,
@@ -352,15 +495,44 @@ export class SocketManager {
     }
   }
 
-  async writeEphemeralMessage(dataWriteMessage: EphemeralMessageData) {
-    const currentContentLength = JSON.stringify(
-      dataWriteMessage.content ?? {},
-    ).length;
-    if (currentContentLength > 4000)
-      throw new Error(
-        `message.content exceeds the allowed length! Content exceeds allowed length. Maximum total of 4000 characters. Current length: ${currentContentLength}!`,
-      );
+  async writeEphemeralMessage(
+    dataWriteMessage: EphemeralMessageData,
+  ): Promise<ChannelMessageAck> {
+    const parts = this.splitEphemeralMessage(dataWriteMessage);
+    return this.writeInOrder(
+      dataWriteMessage.channel_id,
+      parts.length > 1,
+      () => this.writeParts(parts, (part) => this.sendEphemeralMessage(part)),
+    );
+  }
 
+  private splitEphemeralMessage(
+    message: EphemeralMessageData,
+  ): EphemeralMessageData[] {
+    if (ephemeralFrameLength(message) <= MAX_SEND_FRAME_LENGTH) {
+      return [message];
+    }
+
+    const short = {
+      ...message,
+      references: message.references?.map(shortenQuote),
+    };
+    const frameLength = ephemeralFrameLength(short);
+    if (frameLength <= MAX_SEND_FRAME_LENGTH) return [short];
+
+    const room =
+      MAX_SEND_FRAME_LENGTH -
+      ephemeralFrameLength({ ...short, content: { ...short.content, t: "" } });
+    if (short.message_id || room < MIN_PART_BYTES) assertFrameFits(frameLength);
+
+    const parts = splitMessage(short, Math.min(MAX_PART_BYTES, room));
+    for (const part of parts) assertFrameFits(ephemeralFrameLength(part));
+    return parts;
+  }
+
+  private async sendEphemeralMessage(
+    dataWriteMessage: EphemeralMessageData,
+  ): Promise<ChannelMessageAck> {
     const send = () =>
       this.socket.writeEphemeralMessage(
         dataWriteMessage.receiver_id,
@@ -389,15 +561,42 @@ export class SocketManager {
     }
   }
 
-  async updateChatMessage(dataUpdateMessage: UpdateMessageData) {
-    const currentContentLength = JSON.stringify(
-      dataUpdateMessage.content ?? {},
-    ).length;
-    if (currentContentLength > 4000)
-      throw new Error(
-        `message.content exceeds the allowed length! Content exceeds allowed length. Maximum total of 4000 characters. Current length: ${currentContentLength}!`,
-      );
+  async updateChatMessage(
+    dataUpdateMessage: UpdateMessageData,
+  ): Promise<ChannelMessageAck> {
+    const isLong = updateFrameLength(dataUpdateMessage) > MAX_SEND_FRAME_LENGTH;
+    if (isLong) assertTextLength(dataUpdateMessage.content);
+    return this.writeInOrder(dataUpdateMessage.channel_id, isLong, () =>
+      isLong
+        ? this.postMessageUpdate(dataUpdateMessage)
+        : this.sendMessageUpdate(dataUpdateMessage),
+    );
+  }
 
+  private async postMessageUpdate(
+    message: UpdateMessageData,
+  ): Promise<ChannelMessageAck> {
+    const session = await this.client.ensureValidSession();
+    return this.apiClient.updateChannelMessage(
+      session.token,
+      message.clan_id,
+      message.channel_id,
+      message.mode,
+      message.is_public,
+      message.message_id,
+      message.content,
+      message.mentions,
+      message.attachments,
+      message.create_time_seconds,
+      message.hideEditted ?? false,
+      message.topic_id,
+      message.is_update_msg_topic,
+    );
+  }
+
+  private sendMessageUpdate(
+    dataUpdateMessage: UpdateMessageData,
+  ): Promise<ChannelMessageAck> {
     return this.socket.updateChannelMessage(
       dataUpdateMessage.clan_id,
       dataUpdateMessage.channel_id,

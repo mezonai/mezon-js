@@ -52,6 +52,7 @@ const MAX_REALTIME_FRAME_LENGTH = 1 << 20;
 const MAX_API_RESPONSE_LENGTH = 16 << 20;
 const MAX_WRITE_QUEUE_LENGTH = 8 << 20;
 const RESPONSE_CODE_TOO_LARGE = 0xffff;
+export const MAX_SEND_FRAME_LENGTH = 4096;
 
 function encodeEnvelopeCidLast(message: any): Uint8Array {
   const cid = Number(message?.cid ?? 0);
@@ -66,6 +67,19 @@ function encodeEnvelopeCidLast(message: any): Uint8Array {
     .uint32(8)
     .int32(cid)
     .finish();
+}
+
+export function sendFrameLength(message: any): number {
+  const payloadLength = Math.ceil(encodeEnvelopeCidLast(message).length / 4) * 4;
+  return payloadLength + (payloadLength / 4 < PREFIX_EXTENDED ? 1 : 4);
+}
+
+export function assertFrameFits(frameLength: number): void {
+  if (frameLength > MAX_SEND_FRAME_LENGTH) {
+    throw new Error(
+      `Message is too large for one socket frame: ${frameLength} bytes, the limit is ${MAX_SEND_FRAME_LENGTH}.`,
+    );
+  }
 }
 
 function errorEvent(message: string): Event {
@@ -515,13 +529,12 @@ export class MezonNetworkAdapter implements TransportAdapter {
     const encoded = Buffer.from(encodeEnvelopeCidLast(message));
     const padding = (4 - (encoded.length % 4)) % 4;
     const payload = Buffer.concat([encoded, Buffer.alloc(padding)]);
-    if (payload.length > MAX_REALTIME_FRAME_LENGTH) {
-      throw new Error("Realtime frame is too large.");
-    }
-
     const lengthDiv4 = payload.length / 4;
+    const headerLength = lengthDiv4 < PREFIX_EXTENDED ? 1 : 4;
+    assertFrameFits(headerLength + payload.length);
+
     let header: Buffer;
-    if (lengthDiv4 < PREFIX_EXTENDED) {
+    if (headerLength === 1) {
       header = Buffer.from([lengthDiv4]);
     } else {
       header = Buffer.alloc(4);

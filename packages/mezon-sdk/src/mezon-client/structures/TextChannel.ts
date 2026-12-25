@@ -118,7 +118,14 @@ export class TextChannel {
       persistence?: boolean;
     },
     data: ReplyMessageData,
-  ) {
+  ): Message {
+    if (ack.parts) {
+      const parts = ack.parts.map((part) =>
+        this.createMessageFromAck(part.ack, part.data as ReplyMessageData),
+      );
+      parts[0].parts = parts;
+      return parts[0];
+    }
     const createTimeSeconds =
       ack.create_time_seconds ??
       (ack.create_time ? Number(ack.create_time) : undefined);

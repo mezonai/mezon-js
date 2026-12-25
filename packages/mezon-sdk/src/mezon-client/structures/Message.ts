@@ -58,6 +58,7 @@ export class Message {
   public persistence: boolean;
   public mode: number;
   public channel: TextChannel;
+  public parts?: Message[];
 
   private readonly socketManager: SocketManager;
   private readonly messageQueue: AsyncThrottleQueue;
