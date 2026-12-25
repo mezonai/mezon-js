@@ -356,7 +356,7 @@ export class SocketManager {
     return (
       error?.code === 3 ||
       `${error?.error?.message ?? error?.message ?? error ?? ""}`.includes(
-        "Must join channel before sending messages",
+        "Must join channel before",
       )
     );
   }
@@ -391,10 +391,10 @@ export class SocketManager {
     return join;
   }
 
-  private async sendOrJoin(
+  private async sendOrJoin<T>(
     data: JoinData,
-    send: () => Promise<ChannelMessageAck>,
-  ): Promise<ChannelMessageAck> {
+    send: () => Promise<T>,
+  ): Promise<T> {
     const joining = this.joins.get(data.channel_id);
     if (joining) await joining.catch(() => undefined);
 
@@ -626,8 +626,8 @@ export class SocketManager {
   }
 
   async writeMessageReaction(dataReactionMessage: ReactMessageData) {
-    try {
-      const msgACK = await this.socket.writeMessageReaction(
+    return this.sendOrJoin(dataReactionMessage, () =>
+      this.socket.writeMessageReaction(
         dataReactionMessage.id ?? "",
         dataReactionMessage.clan_id,
         dataReactionMessage.channel_id,
@@ -639,11 +639,8 @@ export class SocketManager {
         dataReactionMessage.count,
         dataReactionMessage.message_sender_id,
         dataReactionMessage?.action_delete ?? false,
-      );
-      return msgACK;
-    } catch (error) {
-      throw error;
-    }
+      ),
+    );
   }
 
   async removeChatMessage(dataRemoveMessage: RemoveMessageData) {
