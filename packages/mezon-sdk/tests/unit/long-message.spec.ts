@@ -245,6 +245,42 @@ describe("messages that do not fit in one socket frame", () => {
     jest.restoreAllMocks();
   });
 
+  it("keeps the creation time of the event when the answer to a send has none", async () => {
+    const createdAt = 1766650000;
+    const file = [{ url: "https://cdn.mezon.vn/a.png", filename: "a.png" }];
+    const eventFor = (id: string) =>
+      new Message(
+        {
+          id,
+          clan_id: CLAN,
+          channel_id: CHANNEL,
+          sender_id: "1",
+          content: { t: "hi" },
+          create_time_seconds: createdAt,
+        },
+        channel,
+        sockets,
+        { enqueue: (task: any) => task() } as any
+      );
+
+    channel.messages.set("1000", eventFor("1000"));
+    const eventFirst = await channel.send({ t: "hi" });
+    await eventFirst.update({ t: "one" }, [], file);
+    await eventFirst.update({ t: "two" }, [], file);
+    const answerFirst = await channel.send({ t: "hi" });
+    const unknown = answerFirst.create_time_seconds;
+    channel.messages.set("1001", eventFor("1001"));
+    await answerFirst.update({ t: "three" }, [], file);
+
+    expect(eventFirst.create_time_seconds).toBe(createdAt);
+    expect(unknown).toBeUndefined();
+    expect(
+      server.sent
+        .filter((sent) => /one|two|three/.test(sent.text))
+        .map((sent) => sent.message.create_time_seconds)
+    ).toEqual([createdAt, createdAt, createdAt]);
+  });
+
   it("sends a message that fits as one frame, up to the last byte", async () => {
     const message = await channel.send({ t: "a".repeat(3990) });
 

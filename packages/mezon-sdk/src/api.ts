@@ -675,7 +675,7 @@ export class MezonApi {
       message_id: ack.message_id,
       code: ack.code,
       username: ack.username,
-      create_time: String(ack.create_time_seconds ?? ""),
+      create_time: String(ack.create_time_seconds || ""),
       update_time: String(ack.update_time_seconds ?? ""),
       persistence: ack.persistent ?? false,
     };

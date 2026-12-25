@@ -128,7 +128,9 @@ export class TextChannel {
     }
     const createTimeSeconds =
       ack.create_time_seconds ??
-      (ack.create_time ? Number(ack.create_time) : undefined);
+      (ack.create_time
+        ? Number(ack.create_time)
+        : this.messages.get(ack.message_id)?.create_time_seconds);
     const updateTimeSeconds =
       ack.update_time_seconds ??
       (ack.update_time ? Number(ack.update_time) : undefined);
