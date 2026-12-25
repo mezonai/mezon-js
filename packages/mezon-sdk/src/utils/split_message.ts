@@ -111,15 +111,22 @@ function lastBlankLine(text: string, start: number, limit: number) {
   return found;
 }
 
-function lastCharacterEdge(text: string, start: number, limit: number): number {
+function characterEdges(text: string): Set<number> {
   const segmenter = new (Intl as any).Segmenter(undefined, {
     granularity: "grapheme",
   });
-  let edge = start;
-  for (const { index } of segmenter.segment(text.slice(start, limit + 16))) {
-    if (start + index > limit) break;
-    edge = start + index;
-  }
+  const edges = new Set<number>();
+  for (const { index } of segmenter.segment(text)) edges.add(index);
+  return edges;
+}
+
+function lastCharacterEdge(
+  edges: Set<number>,
+  start: number,
+  limit: number
+): number {
+  let edge = limit;
+  while (edge > start && !edges.has(edge)) edge--;
   return edge > start ? edge : limit;
 }
 
@@ -127,7 +134,8 @@ function findCut(
   text: string,
   start: number,
   maxBytes: number,
-  keepWhole: Range[]
+  keepWhole: Range[],
+  edges: () => Set<number>
 ): { end: number; next: number } {
   const limit = reach(text, start, maxBytes);
   if (limit >= text.length) return { end: text.length, next: text.length };
@@ -144,29 +152,37 @@ function findCut(
     if (at > start) {
       cut = { end: at, next: at + 1 };
     } else {
-      const edge = lastCharacterEdge(text, start, limit);
+      const edge = lastCharacterEdge(edges(), start, limit);
       cut = { end: edge, next: edge };
     }
   }
 
   let { end, next } = cut;
-  for (let moved = true; moved; ) {
-    moved = false;
-    for (const range of keepWhole) {
-      if (range.start >= end && range.start < next) {
-        next = range.start;
-      } else if (range.start < end && range.end > end) {
-        if (range.start > start) {
-          end = next = range.start;
-          moved = true;
-        } else {
-          end = next = range.end;
-        }
-      }
-    }
+  const crossed = keepWhole.find(
+    (range) => range.start < end && range.end > end
+  );
+  if (crossed) {
+    end = next = crossed.start > start ? crossed.start : crossed.end;
+  } else {
+    next =
+      keepWhole.find((range) => range.start >= end && range.start < next)
+        ?.start ?? next;
   }
   while (text[end] === "\n" && end > start && text[end - 1] === "\r") end--;
   return { end, next };
+}
+
+function mergeOverlaps(ranges: Range[]): Range[] {
+  const merged: Range[] = [];
+  for (const range of ranges.sort((a, b) => a.start - b.start)) {
+    const last = merged[merged.length - 1];
+    if (last && range.start < last.end) {
+      last.end = Math.max(last.end, range.end);
+    } else {
+      merged.push(range);
+    }
+  }
+  return merged;
 }
 
 function itemsInside<T extends Positioned>(
@@ -220,7 +236,7 @@ export function splitMessage<T extends SplittableMessage>(
   if (typeof text !== "string") return [message];
   assertTextLength(message.content);
 
-  const keepWhole: Range[] = [];
+  const whole: Range[] = [];
   for (const items of [
     message.mentions,
     ...POSITION_KEYS.map((key) => message.content[key]),
@@ -228,10 +244,11 @@ export function splitMessage<T extends SplittableMessage>(
     for (const item of (items ?? []) as Positioned[]) {
       const clipped = items === message.content.mk && !isLinkMarker(item);
       if (hasPosition(item, text) && !clipped) {
-        keepWhole.push({ start: item.s, end: Math.min(item.e, text.length) });
+        whole.push({ start: item.s, end: Math.min(item.e, text.length) });
       }
     }
   }
+  const keepWhole = mergeOverlaps(whole);
 
   const fits = (start: number, end: number) => {
     const { content, mentions } = cutOut(message, { start, end }, start === 0);
@@ -241,17 +258,27 @@ export function splitMessage<T extends SplittableMessage>(
     );
   };
 
+  let edges: Set<number> | undefined;
+  const cutWithin = (start: number, maxBytes: number) =>
+    findCut(
+      text,
+      start,
+      maxBytes,
+      keepWhole,
+      () => (edges = edges ?? characterEdges(text))
+    );
+
   const ranges: Range[] = [];
   let start = 0;
   while (start < text.length) {
-    let cut = findCut(text, start, maxPartBytes, keepWhole);
+    let cut = cutWithin(start, maxPartBytes);
     if (!fits(start, cut.end)) {
       let low = Math.min(MIN_PART_BYTES, maxPartBytes);
       let high = maxPartBytes;
-      cut = findCut(text, start, low, keepWhole);
+      cut = cutWithin(start, low);
       while (high - low > 1) {
         const middle = (low + high) >> 1;
-        const longer = findCut(text, start, middle, keepWhole);
+        const longer = cutWithin(start, middle);
         if (fits(start, longer.end)) {
           low = middle;
           cut = longer;

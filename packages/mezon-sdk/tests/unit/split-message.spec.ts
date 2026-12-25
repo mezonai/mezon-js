@@ -438,4 +438,22 @@ describe("splitMessage", () => {
       }
     }
   });
+
+  it("keeps overlapping tokens together, also when they are longer than a part", () => {
+    const url = `https://example.com/${"x".repeat(3500)}`;
+    const text = `${url} label and the rest. ${"word ".repeat(200)}`.trim();
+    const link = { s: 0, e: url.length };
+    const label = { s: url.length - 10, e: url.length + 6 };
+
+    const parts = splitMessage({
+      content: { t: text, lk: [link], vk: [label] },
+    });
+
+    expect(parts.map((part) => part.content.t).join("")).toBe(text);
+    expect(parts[0].content).toEqual({
+      t: text.slice(0, label.e),
+      lk: [link],
+      vk: [label],
+    });
+  });
 });
