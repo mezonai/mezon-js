@@ -57,7 +57,9 @@ class FakeServer extends EventEmitter {
       return true;
     }
     const api = envelope.api_request_event;
+    const reaction = envelope.message_reaction_event;
     const message =
+      reaction ??
       envelope.channel_message_send ??
       envelope.ephemeral_message_send?.message ??
       (api?.api_name === "UpdateChannelMessage"
@@ -74,6 +76,8 @@ class FakeServer extends EventEmitter {
         this.realtimeFrame(
           error
             ? { cid: envelope.cid, error: { code: 7, message: error } }
+            : reaction
+            ? { cid: envelope.cid, message_reaction_event: reaction }
             : {
                 cid: envelope.cid,
                 channel_message_ack: {
@@ -118,7 +122,8 @@ class FakeServer extends EventEmitter {
   }
 
   private record(via: Sent["via"], bytes: number, message: any): Sent {
-    const text = message ? JSON.parse(message.content).t : "";
+    const text =
+      message?.emoji ?? (message ? JSON.parse(message.content).t : "");
     const sent = { via, bytes, channel_id: message?.channel_id, text, message };
     this.sent.push(sent);
     this.log.push(`${via} ${String(text).slice(0, 12)}`);
@@ -180,16 +185,16 @@ describe("messages that do not fit in one socket frame", () => {
   let channel: TextChannel;
   let otherChannel: TextChannel;
 
-  const personSays = (content: any) =>
+  const personSays = (content: any, where = channel) =>
     new Message(
       {
         id: "77",
         clan_id: CLAN,
-        channel_id: CHANNEL,
+        channel_id: where.id!,
         sender_id: PERSON,
         content,
       },
-      channel,
+      where,
       sockets,
       { enqueue: (task: any) => task() } as any
     );
@@ -485,6 +490,24 @@ describe("messages that do not fit in one socket frame", () => {
       await otherChannel.sendEphemeral(PERSON, { t: "hi" });
 
       expect(server.sent.map((sent) => sent.text)).toEqual(["hi", "hi"]);
+    });
+
+    it("joins and sends a reaction again", async () => {
+      server.refuse = () =>
+        server.joins.length > 0
+          ? undefined
+          : "Must join channel before reaction messages";
+      const reaction = await personSays({ t: "hi" }, otherChannel).react({
+        emoji_id: "0",
+        emoji: ":thumbsup:",
+        count: 1,
+      });
+
+      expect(reaction.emoji).toBe(":thumbsup:");
+      expect(server.sent.map((sent) => sent.text)).toEqual([
+        ":thumbsup:",
+        ":thumbsup:",
+      ]);
     });
 
     it("tries once more only, then passes on the server's error", async () => {
