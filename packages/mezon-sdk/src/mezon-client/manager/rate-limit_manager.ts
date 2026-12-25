@@ -6,6 +6,7 @@ export const DEFAULT_RETRY_JITTER_MS = 150;
 
 const MEZON_API_PREFIX = "/mezon.api.Mezon/";
 const MAX_TIMER_DELAY_MS = 2147483647;
+const MAX_SOCKET_GAP_WAITS = 3;
 const ALWAYS_HOT_PATH_APIS = new Set([
   "SendChannelMessage",
   "GenerateMeetToken",
@@ -160,12 +161,21 @@ export class RateLimiter {
     }
   }
 
+  private socketGapDeadline(): number {
+    return Date.now() + MAX_SOCKET_GAP_WAITS * this.minTimeMs;
+  }
+
   async waitForSocketGap(signal?: AbortSignal): Promise<void> {
+    const deadline = this.socketGapDeadline();
     while (true) {
       if (signal?.aborted) {
         throw createAbortError(signal);
       }
-      if (this.minTimeMs <= 0 || this.lastSocketBackendAt === null) {
+      if (
+        this.minTimeMs <= 0 ||
+        this.lastSocketBackendAt === null ||
+        Date.now() >= deadline
+      ) {
         return;
       }
       const wait = this.minTimeMs - (Date.now() - this.lastSocketBackendAt);
@@ -221,11 +231,12 @@ export class RateLimiter {
     syncWithSocket: boolean,
     signal?: AbortSignal,
   ): Promise<void> {
+    const deadline = this.socketGapDeadline();
     while (true) {
       if (signal?.aborted) {
         throw createAbortError(signal);
       }
-      const anchor = this.getAnchor(syncWithSocket);
+      const anchor = this.getAnchor(syncWithSocket && Date.now() < deadline);
       if (this.minTimeMs <= 0 || anchor === null) {
         return;
       }

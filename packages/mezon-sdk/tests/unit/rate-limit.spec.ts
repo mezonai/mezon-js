@@ -352,6 +352,40 @@ describe("mezon-sdk rate-limit helpers and MezonApi HTTP pacing/retry", () => {
     });
   });
 
+  it("waits at most three gaps for a quiet socket, before the first try and before a retry", async () => {
+    const start = Date.now();
+    const calledAfter: number[] = [];
+    global.fetch = jest.fn(async () => {
+      calledAfter.push(Date.now() - start);
+      return makeResponse(calledAfter.length === 1 ? 429 : 200, { json: {} });
+    }) as unknown as typeof fetch;
+    const api = new MezonApi("k", "https://api.example.test", 5000);
+    api.setTransport({
+      isOpen: () => true,
+      send: async () => ({ code: 0, message: new Uint8Array() }),
+    });
+    const internals = api as unknown as MezonApiInternals;
+    const calls = setInterval(() => {
+      void api.createChannelDesc("tok", { clan_id: "1" });
+    }, 500);
+    await advanceTimersAsync(500);
+
+    const answer = internals.rateLimitFetch(
+      "https://api.example.test/mezon.api.Mezon/SendChannelMessage",
+      { method: "POST" },
+    );
+    await advanceTimersAsync(12000);
+    clearInterval(calls);
+
+    expect(calledAfter).toHaveLength(2);
+    expect(calledAfter[0]).toBeGreaterThanOrEqual(500 + 3300);
+    expect(calledAfter[0]).toBeLessThanOrEqual(500 + 3300 + 1100);
+    expect(calledAfter[1] - calledAfter[0]).toBeLessThanOrEqual(
+      1100 + 3300 + 1100,
+    );
+    expect((await answer).status).toBe(200);
+  });
+
   it("exhausts 429 after 3 retries, attaches status on handleResponse, skips non-429, and never retries getHealthyEndpoint", async () => {
     const api = new MezonApi("k", "https://api.example.test", 1000);
     const internals = api as unknown as MezonApiInternals;
