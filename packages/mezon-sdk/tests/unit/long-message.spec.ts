@@ -28,6 +28,8 @@ type Sent = {
 class FakeServer extends EventEmitter {
   destroyed = false;
   sent: Sent[] = [];
+  joins: any[] = [];
+  joinDelayMs = 0;
   log: string[] = [];
   delayMs = 0;
   statuses: number[] = [];
@@ -47,6 +49,13 @@ class FakeServer extends EventEmitter {
     let end = payload.length;
     while (end > 0 && payload[end - 1] === 0) end--;
     const envelope = rtproto.Envelope.decode(payload.subarray(0, end));
+    if (envelope.channel_join) {
+      this.joins.push(envelope.channel_join);
+      const channel = { id: envelope.channel_join.channel_id };
+      const frame = this.realtimeFrame({ cid: envelope.cid, channel });
+      setTimeout(() => this.emit("data", frame), this.joinDelayMs);
+      return true;
+    }
     const api = envelope.api_request_event;
     const message =
       envelope.channel_message_send ??
@@ -424,6 +433,68 @@ describe("messages that do not fit in one socket frame", () => {
       error: { code: 7, message: "no permission" },
     });
     expect(server.sent).toHaveLength(1);
+  });
+
+  describe("in a thread the bot has not joined", () => {
+    const mustJoin = "Must join channel before sending messages";
+
+    beforeEach(() => {
+      otherChannel.channel_type = 7;
+      server.refuse = () => (server.joins.length > 0 ? undefined : mustJoin);
+    });
+
+    afterEach(() => {
+      expect(server.joins).toEqual([
+        expect.objectContaining({
+          clan_id: CLAN,
+          channel_id: OTHER_CHANNEL,
+          channel_type: 7,
+          is_public: true,
+        }),
+      ]);
+    });
+
+    it("joins and sends the message again", async () => {
+      const ack = await otherChannel.send({ t: "hi" });
+
+      expect(ack.id).toBe("1000");
+      expect(server.sent.map((sent) => sent.text)).toEqual(["hi", "hi"]);
+    });
+
+    it("joins once for a long message and keeps the order of its parts", async () => {
+      const text = vietnamese(6000);
+      await otherChannel.send({ t: text });
+
+      const [refused, ...parts] = server.sent.map((sent) => sent.text);
+      expect(parts).toHaveLength(3);
+      expect(refused).toBe(parts[0]);
+      expect(parts.join("").replace(/\s/g, "")).toBe(text.replace(/\s/g, ""));
+    });
+
+    it("joins once for messages sent at the same moment and keeps their order", async () => {
+      server.joinDelayMs = 20;
+      const first = ["a", "b"].map((t) => otherChannel.send({ t }));
+      while (server.joins.length === 0) await tick();
+      const last = otherChannel.send({ t: "c" });
+      await Promise.all([...first, last]);
+
+      expect(server.sent.map((sent) => sent.text).join("")).toBe("ababc");
+    });
+
+    it("joins and sends an ephemeral message again", async () => {
+      await otherChannel.sendEphemeral(PERSON, { t: "hi" });
+
+      expect(server.sent.map((sent) => sent.text)).toEqual(["hi", "hi"]);
+    });
+
+    it("tries once more only, then passes on the server's error", async () => {
+      server.refuse = () => mustJoin;
+
+      await expect(otherChannel.send({ t: "hi" })).rejects.toMatchObject({
+        error: { message: mustJoin },
+      });
+      expect(server.sent).toHaveLength(2);
+    });
   });
 
   it("keeps later messages of the channel behind a long one and does not hold up other channels", async () => {

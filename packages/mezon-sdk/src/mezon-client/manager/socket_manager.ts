@@ -47,6 +47,14 @@ import {
 
 const LARGEST_CID = 0xffff;
 
+type JoinData = {
+  clan_id: string;
+  channel_id: string;
+  channel_type?: number;
+  mode: number;
+  is_public: boolean;
+};
+
 function chatFrameLength(message: ReplyMessageData): number {
   return sendFrameLength({
     cid: LARGEST_CID,
@@ -96,6 +104,7 @@ export class SocketManager {
   private retryTimer?: ReturnType<typeof setTimeout>;
   private eventsBound = false;
   private readonly longWrites = new Map<string, Promise<void>>();
+  private readonly joins = new Map<string, Promise<unknown>>();
   constructor(
     private apiClient: MezonApi,
     private messageQueue: AsyncThrottleQueue,
@@ -346,7 +355,7 @@ export class SocketManager {
   private isMustJoinChannelError(error: any): boolean {
     return (
       error?.code === 3 ||
-      `${error?.message ?? error ?? ""}`.includes(
+      `${error?.error?.message ?? error?.message ?? error ?? ""}`.includes(
         "Must join channel before sending messages",
       )
     );
@@ -366,19 +375,36 @@ export class SocketManager {
     }
   }
 
-  private async joinChannelBeforeRetry(data: {
-    clan_id: string;
-    channel_id: string;
-    channel_type?: number;
-    mode: number;
-    is_public: boolean;
-  }) {
-    await this.socket.joinChat(
+  private joinChannelBeforeRetry(data: JoinData): Promise<unknown> {
+    const pending = this.joins.get(data.channel_id);
+    if (pending) return pending;
+
+    const join = this.socket.joinChat(
       data.clan_id,
       data.channel_id,
       data.channel_type ?? this.getChannelTypeFromMode(data.mode),
       data.is_public,
     );
+    const clear = () => this.joins.delete(data.channel_id);
+    this.joins.set(data.channel_id, join);
+    void join.then(clear, clear);
+    return join;
+  }
+
+  private async sendOrJoin(
+    data: JoinData,
+    send: () => Promise<ChannelMessageAck>,
+  ): Promise<ChannelMessageAck> {
+    const joining = this.joins.get(data.channel_id);
+    if (joining) await joining.catch(() => undefined);
+
+    try {
+      return await send();
+    } catch (error) {
+      if (!this.isMustJoinChannelError(error)) throw error;
+      await this.joinChannelBeforeRetry(data);
+      return send();
+    }
   }
 
   private writeInOrder<T>(
@@ -469,7 +495,7 @@ export class SocketManager {
   private async sendChatMessage(
     dataWriteMessage: ReplyMessageData,
   ): Promise<ChannelMessageAck> {
-    const send = () =>
+    return this.sendOrJoin(dataWriteMessage, () =>
       this.socket.writeChatMessage(
         dataWriteMessage.clan_id,
         dataWriteMessage.channel_id,
@@ -484,15 +510,8 @@ export class SocketManager {
         dataWriteMessage?.avatar,
         dataWriteMessage?.code,
         dataWriteMessage?.topic_id,
-      );
-
-    try {
-      return await send();
-    } catch (error) {
-      if (!this.isMustJoinChannelError(error)) throw error;
-      await this.joinChannelBeforeRetry(dataWriteMessage);
-      return send();
-    }
+      ),
+    );
   }
 
   async writeEphemeralMessage(
@@ -533,7 +552,7 @@ export class SocketManager {
   private async sendEphemeralMessage(
     dataWriteMessage: EphemeralMessageData,
   ): Promise<ChannelMessageAck> {
-    const send = () =>
+    return this.sendOrJoin(dataWriteMessage, () =>
       this.socket.writeEphemeralMessage(
         dataWriteMessage.receiver_id,
         dataWriteMessage.clan_id,
@@ -550,15 +569,8 @@ export class SocketManager {
         dataWriteMessage?.code,
         dataWriteMessage?.topic_id,
         dataWriteMessage?.message_id,
-      );
-
-    try {
-      return await send();
-    } catch (error) {
-      if (!this.isMustJoinChannelError(error)) throw error;
-      await this.joinChannelBeforeRetry(dataWriteMessage);
-      return send();
-    }
+      ),
+    );
   }
 
   async updateChatMessage(
