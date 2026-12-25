@@ -58,6 +58,26 @@ For a custom Mezon CDN, set `NX_MEZON_CDN_URL` to the same CDN origin as the web
 
 An HLS source is a playlist and needs an HLS-capable player or downloader.
 
+### Long messages
+
+One message to the server holds at most 4,096 bytes, so about 2,900 Vietnamese characters or 4,000 plain letters. The SDK takes care of longer ones:
+
+- `channel.send()`, `message.reply()` and `user.sendDM()` split a long text at a blank line, a line break or a space, never inside a mention, hashtag, emoji or link. The parts are sent in order.
+- A reply to a long message, a big embed and a big `message.update()` cannot be split. They go over HTTP, where the server accepts one request a second from each bot.
+- `channel.sendEphemeral()` splits the text and shortens the quoted message. An ephemeral message that still does not fit is refused before anything is sent.
+- A text above 12,288 characters is refused. Send it as a file.
+
+The returned message is the first part, which also holds the embed and the buttons. All parts are in `message.parts`:
+
+```js
+const message = await channel.send({ t: longText });
+for (const part of message.parts ?? [message]) {
+  await part.delete();
+}
+```
+
+When a part fails, the ones after it are not sent. The error says which part failed, and `error.parts` holds the `ack` and `data` of the parts that were sent.
+
 ### Authenticate
 
 To authenticate with the Mezon server you must provide an identifier for the user.

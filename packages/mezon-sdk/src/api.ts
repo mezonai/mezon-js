@@ -189,6 +189,21 @@ export class MezonApi {
     return body as unknown as T;
   }
 
+  private async postMezonApi(
+    bearerToken: string,
+    urlPath: string,
+    encodedBody: Uint8Array,
+  ): Promise<Uint8Array> {
+    const fetchOptions = buildFetchOptions("POST", {}, "");
+    fetchOptions.body = encodedBody;
+    fetchOptions.headers["Authorization"] = `Bearer ${bearerToken}`;
+    const response = await this.rateLimitFetch(
+      this.basePath + urlPath,
+      fetchOptions,
+    );
+    return this.handleResponse(response, { decode: (bytes) => bytes });
+  }
+
   private rateLimitFetch(
     fullUrl: string,
     fetchOptions: RequestInit,
@@ -666,7 +681,7 @@ export class MezonApi {
     };
   }
 
-  /** Send a message to a channel. */
+  /** Send a message to a channel over HTTP. */
   async sendChannelMessage(
     bearerToken: string,
     clanId: string,
@@ -684,7 +699,6 @@ export class MezonApi {
     topicId?: string,
     options: any = {},
   ): Promise<ChannelMessageAck & rtproto.ChannelMessageAck> {
-    void bearerToken;
     void options;
 
     const urlPath = "/mezon.api.Mezon/SendChannelMessage";
@@ -707,10 +721,9 @@ export class MezonApi {
       }),
     ).finish();
 
-    const ack = await this.invokeMezonApi(urlPath, encodedBody, {
-      emptyAs: {} as rtproto.ChannelMessageAck,
-      decode: (bytes) => rtproto.ChannelMessageAck.decode(bytes),
-    });
+    const ack = rtproto.ChannelMessageAck.decode(
+      await this.postMezonApi(bearerToken, urlPath, encodedBody),
+    );
 
     return {
       ...ack,
@@ -718,7 +731,7 @@ export class MezonApi {
     };
   }
 
-  /** Update a message in a channel. */
+  /** Update a message in a channel over HTTP. */
   async updateChannelMessage(
     bearerToken: string,
     clanId: string,
@@ -735,7 +748,6 @@ export class MezonApi {
     isUpdateMsgTopic?: boolean,
     options: any = {},
   ): Promise<ChannelMessageAck & rtproto.ChannelMessageUpdate> {
-    void bearerToken;
     void options;
 
     const urlPath = "/mezon.api.Mezon/UpdateChannelMessage";
@@ -757,10 +769,9 @@ export class MezonApi {
       }),
     ).finish();
 
-    const updated = await this.invokeMezonApi(urlPath, encodedBody, {
-      emptyAs: {} as rtproto.ChannelMessageUpdate,
-      decode: (bytes) => rtproto.ChannelMessageUpdate.decode(bytes),
-    });
+    const updated = rtproto.ChannelMessageUpdate.decode(
+      await this.postMezonApi(bearerToken, urlPath, encodedBody),
+    );
 
     return {
       ...updated,
