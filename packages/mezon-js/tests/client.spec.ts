@@ -1322,6 +1322,58 @@ describe("mezon-js listClanUsers paging", () => {
     expect(transport.getApiFromPath("ListChannelVoiceUsers")).toBe(44);
     expect(transport.getApiFromPath("ListNotifications")).toBe(46);
     expect(transport.getApiFromPath("ListVoiceJoinWaiting")).toBe(233);
+    expect(transport.getApiFromPath("GetClanUserById")).toBe(234);
     expect((Client.prototype as unknown as Record<string, unknown>).listUserOnline).toBeUndefined();
+  });
+
+  it("sends GetClanUserById (API 234) and maps single clan member", async () => {
+    const { client, transport, sent, setReply } = createClientWithMockSend();
+    expect(transport.getApiFromPath("GetClanUserById")).toBe(234);
+    setReply(
+      tsproto.ClanUserList.encode(
+        tsproto.ClanUserList.fromPartial({
+          clan_users: [
+            {
+              user: {
+                id: "1004",
+                username: "target",
+                display_name: "Target User",
+                avatar_url: "u.png",
+                edge_count: 3,
+                pro_plan: true,
+                frame: 7,
+              },
+              clan_nick: "TargetNick",
+              clan_avatar: "c.png",
+              role_id: ["501"],
+            },
+          ],
+          clan_id: "10",
+          total_count: 1,
+          has_more: false,
+        }),
+      ).finish(),
+    );
+
+    const res = await client.getClanUserById(dummySession, "10", "1004");
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/GetClanUserById");
+    expect(tsproto.GetClanUserByIdRequest.decode(sent[0].body)).toEqual({ clan_id: "10", user_id: "1004" });
+    expect(res.clan_id).toBe("10");
+    expect(res.total_count).toBe(1);
+    expect(res.has_more).toBe(false);
+    expect(res.clan_users).toHaveLength(1);
+    expect(res.clan_users![0]).toMatchObject({
+      clan_nick: "TargetNick",
+      clan_avatar: "c.png",
+      role_id: ["501"],
+      user: {
+        id: "1004",
+        username: "target",
+        display_name: "Target User",
+        edge_count: 3,
+        pro_plan: true,
+        frame: 7,
+      },
+    });
   });
 });
