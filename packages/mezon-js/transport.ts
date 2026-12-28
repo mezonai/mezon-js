@@ -487,6 +487,7 @@ enum ApiNameEnum {
   ListClanBadges,
   UpdateClanBadges,
   ListVoiceJoinWaiting,
+  GetClanUserById,
 }
 
 export interface MezonTransportHandlers {
@@ -3030,6 +3031,50 @@ export class MezonTransport {
         clan_id: clanId,
         limit: limit,
         page: page,
+      })
+    );
+    const encodedBody = bodyWriter.finish();
+
+    const fetchOptions = buildFetchOptions("POST", options, "");
+    fetchOptions.body = encodedBody;
+
+    return Promise.race([
+      this.send({ urlPath, fetchOptions }).then(async (response) => {
+        if (response.code != 0) {
+          throw response;
+        }
+        return tsproto.ClanUserList.decode(response.message) as ApiClanUserList;
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out.")),
+          this.timeoutMs
+        )
+      ),
+    ]);
+  }
+
+  getClanUserById(
+    clanId: string,
+    userId: string,
+    options = {}
+  ): Promise<ApiClanUserList> {
+    if (clanId === null || clanId === undefined) {
+      throw new Error(
+        "'clanId' is a required parameter but is null or undefined."
+      );
+    }
+    if (userId === null || userId === undefined) {
+      throw new Error(
+        "'userId' is a required parameter but is null or undefined."
+      );
+    }
+    const urlPath = "/mezon.api.Mezon/GetClanUserById";
+
+    const bodyWriter = tsproto.GetClanUserByIdRequest.encode(
+      tsproto.GetClanUserByIdRequest.fromPartial({
+        clan_id: clanId,
+        user_id: userId,
       })
     );
     const encodedBody = bodyWriter.finish();

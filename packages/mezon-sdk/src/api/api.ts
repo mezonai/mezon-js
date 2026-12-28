@@ -967,6 +967,11 @@ export interface ListClanUsersRequest {
   limit: number;
 }
 
+export interface GetClanUserByIdRequest {
+  clan_id: string;
+  user_id: string;
+}
+
 /** List clan members' custom status strings (user_status) by clan. */
 export interface ListClanUsersStatusRequest {
   /** The clan ID to list from. */
@@ -10606,6 +10611,80 @@ export const ListClanUsersRequest = {
     message.clan_id = object.clan_id ?? "0";
     message.page = object.page ?? 0;
     message.limit = object.limit ?? 0;
+    return message;
+  },
+};
+
+function createBaseGetClanUserByIdRequest(): GetClanUserByIdRequest {
+  return { clan_id: "0", user_id: "0" };
+}
+
+export const GetClanUserByIdRequest = {
+  encode(message: GetClanUserByIdRequest, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
+    if (message.clan_id !== "0") {
+      writer.uint32(8).int64(message.clan_id);
+    }
+    if (message.user_id !== "0") {
+      writer.uint32(16).int64(message.user_id);
+    }
+    return writer;
+  },
+
+  decode(input: _m0.Reader | Uint8Array, length?: number): GetClanUserByIdRequest {
+    const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetClanUserByIdRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1:
+          if (tag !== 8) {
+            break;
+          }
+
+          message.clan_id = longToString(reader.int64() as Long);
+          continue;
+        case 2:
+          if (tag !== 16) {
+            break;
+          }
+
+          message.user_id = longToString(reader.int64() as Long);
+          continue;
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skipType(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetClanUserByIdRequest {
+    return {
+      clan_id: isSet(object.clan_id) ? globalThis.String(object.clan_id) : "0",
+      user_id: isSet(object.user_id) ? globalThis.String(object.user_id) : "0",
+    };
+  },
+
+  toJSON(message: GetClanUserByIdRequest): unknown {
+    const obj: any = {};
+    if (message.clan_id !== "0") {
+      obj.clan_id = message.clan_id;
+    }
+    if (message.user_id !== "0") {
+      obj.user_id = message.user_id;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetClanUserByIdRequest>, I>>(base?: I): GetClanUserByIdRequest {
+    return GetClanUserByIdRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetClanUserByIdRequest>, I>>(object: I): GetClanUserByIdRequest {
+    const message = createBaseGetClanUserByIdRequest();
+    message.clan_id = object.clan_id ?? "0";
+    message.user_id = object.user_id ?? "0";
     return message;
   },
 };

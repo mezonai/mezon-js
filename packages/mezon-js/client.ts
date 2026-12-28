@@ -2505,6 +2505,53 @@ export class Client {
       });
   }
 
+  private mapClanUserListResponse(response: ApiClanUserList): ApiClanUserList {
+    const result: ApiClanUserList = {
+      clan_users: [],
+      cursor: response.cursor,
+      clan_id: response.clan_id,
+      total_count: response.total_count,
+      has_more: response.has_more,
+    };
+
+    if (response.clan_users == null) {
+      return result;
+    }
+
+    response.clan_users.forEach((gu) => {
+      result.clan_users!.push({
+        user: {
+          avatar_url: gu.user!.avatar_url,
+          create_time_seconds: gu.user!.create_time_seconds,
+          display_name: gu.user!.display_name,
+          edge_count: gu.user!.edge_count ? Number(gu.user!.edge_count) : 0,
+          id: gu.user!.id,
+          lang_tag: gu.user!.lang_tag,
+          location: gu.user!.location,
+          online: gu.user!.online,
+          is_mobile: gu.user?.is_mobile,
+          timezone: gu.user!.timezone,
+          update_time: gu.user!.update_time,
+          username: gu.user!.username,
+          user_status: gu.user!.user_status,
+          status: gu.user!.status,
+          about_me: gu.user!.about_me,
+          mezon_id: gu.user!.mezon_id,
+          list_nick_names: gu.user!.list_nick_names,
+          phone_number: gu.user!.phone_number,
+          join_time_seconds: gu.user!.join_time_seconds,
+          banner: gu.user!.banner,
+          pro_plan: gu.user!.pro_plan,
+          frame: gu.user!.frame,
+        },
+        role_id: gu!.role_id,
+        clan_nick: gu!.clan_nick,
+        clan_avatar: gu!.clan_avatar,
+      });
+    });
+    return result;
+  }
+
   /** List a channel's users. */
   async listClanUsers(
     session: ApiSession,
@@ -2521,52 +2568,24 @@ export class Client {
 
     return this.transport
       .listClanUsers(clanId, limit, page)
-      .then((response: ApiClanUserList) => {
-        const result: ApiClanUserList = {
-          clan_users: [],
-          cursor: response.cursor,
-          clan_id: response.clan_id,
-          total_count: response.total_count,
-          has_more: response.has_more,
-        };
+      .then((response: ApiClanUserList) => this.mapClanUserListResponse(response));
+  }
 
-        if (response.clan_users == null) {
-          return Promise.resolve(result);
-        }
+  async getClanUserById(
+    session: ApiSession,
+    clanId: string,
+    userId: string
+  ): Promise<ApiClanUserList> {
+    if (
+      this.autoFallbackHttp &&
+      this._connectionState !== ConnectionState.CONNECTED
+    ) {
+      await this.transport.setFallbackSession(session);
+    }
 
-        response.clan_users!.forEach((gu) => {
-          result.clan_users!.push({
-            user: {
-              avatar_url: gu.user!.avatar_url,
-              create_time_seconds: gu.user!.create_time_seconds,
-              display_name: gu.user!.display_name,
-              edge_count: gu.user!.edge_count ? Number(gu.user!.edge_count) : 0,
-              id: gu.user!.id,
-              lang_tag: gu.user!.lang_tag,
-              location: gu.user!.location,
-              online: gu.user!.online,
-              is_mobile: gu.user?.is_mobile,
-              timezone: gu.user!.timezone,
-              update_time: gu.user!.update_time,
-              username: gu.user!.username,
-              user_status: gu.user!.user_status,
-              status: gu.user!.status,
-              about_me: gu.user!.about_me,
-              mezon_id: gu.user!.mezon_id,
-              list_nick_names: gu.user!.list_nick_names,
-              phone_number: gu.user!.phone_number,
-              join_time_seconds: gu.user!.join_time_seconds,
-              banner: gu.user!.banner,
-              pro_plan: gu.user!.pro_plan,
-              frame: gu.user!.frame,
-            },
-            role_id: gu!.role_id,
-            clan_nick: gu!.clan_nick,
-            clan_avatar: gu!.clan_avatar,
-          });
-        });
-        return Promise.resolve(result);
-      });
+    return this.transport
+      .getClanUserById(clanId, userId)
+      .then((response: ApiClanUserList) => this.mapClanUserListResponse(response));
   }
 
   /** List clan members' custom status strings (user_status). */
