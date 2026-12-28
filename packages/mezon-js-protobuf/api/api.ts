@@ -967,11 +967,8 @@ export interface ListClanUsersRequest {
   limit: number;
 }
 
-/** Fetch a single clan member's profile (including clan nick, clan avatar, roles) by user ID. */
 export interface GetClanUserByIdRequest {
-  /** The clan ID to look up in. */
   clan_id: string;
-  /** The target member's user ID. */
   user_id: string;
 }
 

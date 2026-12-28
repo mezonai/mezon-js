@@ -3054,7 +3054,6 @@ export class MezonTransport {
     ]);
   }
 
-  /** Fetch a single clan member's profile by user ID. */
   getClanUserById(
     clanId: string,
     userId: string,

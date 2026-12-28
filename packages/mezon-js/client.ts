@@ -2571,7 +2571,6 @@ export class Client {
       .then((response: ApiClanUserList) => this.mapClanUserListResponse(response));
   }
 
-  /** Fetch a single clan member's profile by user ID. */
   async getClanUserById(
     session: ApiSession,
     clanId: string,
