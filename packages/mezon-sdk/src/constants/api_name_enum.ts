@@ -14,8 +14,8 @@ export enum ApiNameEnum {
   ListQuickMenuAccess,
   GetNotificationChannel,
   ListFriends,
-  EmojiRecentList,
-  GetListEmojisByUserId,
+  // Index 15 reserved (EmojiRecentList removed)
+  GetListEmojisByUserId = 16,
   ListClanBadgeCount,
   ListChannelBadgeCount,
   ListLogedDevice,

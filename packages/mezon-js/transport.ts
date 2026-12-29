@@ -75,7 +75,6 @@ import {
   ApiEditChannelCanvasRequest,
   ApiEditChannelCanvasResponse,
   ApiEmojiListedResponse,
-  ApiEmojiRecentList,
   ApiEvent,
   ApiEventList,
   ApiEventManagement,
@@ -267,8 +266,8 @@ enum ApiNameEnum {
   ListQuickMenuAccess,
   GetNotificationChannel,
   ListFriends,
-  EmojiRecentList,
-  GetListEmojisByUserId,
+  // Index 15 reserved (EmojiRecentList removed)
+  GetListEmojisByUserId = 16,
   ListClanBadgeCount,
   ListChannelBadgeCount,
   ListLogedDevice,
@@ -3470,30 +3469,6 @@ export class MezonTransport {
           throw response;
         }
         return {};
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(
-          () => reject(new Error("Request timed out.")),
-          this.timeoutMs
-        )
-      ),
-    ]);
-  }
-
-  /** get list emoji recent by user id */
-  emojiRecentList(options = {}): Promise<ApiEmojiRecentList> {
-    const urlPath = "/mezon.api.Mezon/EmojiRecentList";
-    const bodyJson = "";
-    const fetchOptions = buildFetchOptions("POST", options, bodyJson);
-
-    return Promise.race([
-      this.send({ urlPath, fetchOptions }).then(async (response) => {
-        if (response.code != 0) {
-          throw response;
-        }
-        return tsproto.EmojiRecentList.decode(
-          response.message
-        ) as ApiEmojiRecentList;
       }),
       new Promise<never>((_, reject) =>
         setTimeout(
@@ -9626,7 +9601,7 @@ export class MezonTransport {
     message_sender_id: string,
     action_delete: boolean,
     topic_id?: string,
-    emoji_recent_id?: string,
+    _emoji_recent_id?: string,
     sender_name?: string
   ): Promise<tsproto.ChannelMessageAck> {
     const urlPath = "/mezon.api.Mezon/ReactChannelMessage";
@@ -9643,7 +9618,6 @@ export class MezonTransport {
         count: count,
         message_sender_id: message_sender_id,
         action: action_delete,
-        emoji_recent_id: emoji_recent_id,
         sender_name: sender_name,
         topic_id: topic_id,
       })
@@ -10308,7 +10282,7 @@ export class MezonTransport {
     message_sender_id: string,
     action_delete: boolean,
     topic_id?: string,
-    emoji_recent_id?: string,
+    _emoji_recent_id?: string,
     sender_name?: string
   ): Promise<ApiMessageReaction> {
     const urlPath = "";
@@ -10326,7 +10300,6 @@ export class MezonTransport {
         message_sender_id: message_sender_id,
         action: action_delete,
         topic_id: topic_id,
-        emoji_recent_id: emoji_recent_id,
         sender_name: sender_name,
       },
     } as any;
