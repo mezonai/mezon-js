@@ -186,7 +186,6 @@ import {
   ApiMezonOauthClientList,
   ApiMezonOauthClient,
   ApiCreateHashChannelAppsResponse,
-  ApiEmojiRecentList,
   ApiUserEventRequest,
   ApiUpdateRoleOrderRequest,
   ApiGenerateMezonMeetResponse,
@@ -2397,6 +2396,9 @@ export class Client {
             user_ids: gu.user_ids,
             room_name: gu.room_name,
             share_screen_ids: gu.share_screen_ids,
+            peer_ids: gu.peer_ids,
+            names: gu.names,
+            avatars: gu.avatars,
           });
         });
         return Promise.resolve(result);
@@ -4424,6 +4426,7 @@ export class Client {
             channel_id: gu.channel_id,
             user_id: gu.user_id,
             participant: gu.participant,
+            avatar: gu.avatar,
             is_publisher: gu.is_publisher,
           });
         });
@@ -4623,21 +4626,6 @@ export class Client {
 
     return this.transport
       .getListEmojisByUserId(session.token)
-      .then((response: any) => {
-        return Promise.resolve(response);
-      });
-  }
-
-  async emojiRecentList(session: ApiSession): Promise<ApiEmojiRecentList> {
-    if (
-      this.autoFallbackHttp &&
-      this._connectionState !== ConnectionState.CONNECTED
-    ) {
-      await this.transport.setFallbackSession(session);
-    }
-
-    return this.transport
-      .emojiRecentList(session.token)
       .then((response: any) => {
         return Promise.resolve(response);
       });

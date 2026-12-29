@@ -530,8 +530,6 @@ export interface MessageReaction {
   is_public: boolean;
   /** topic id */
   topic_id: string;
-  /** emoji_recent_id */
-  emoji_recent_id: string;
 }
 
 /** Message attachment */
@@ -779,6 +777,10 @@ export interface VoiceChannelUser {
   share_screen_ids: string[];
   /** peer id */
   peer_ids: number[];
+  /** display names aligned with user_ids */
+  names: string[];
+  /** avatars aligned with user_ids */
+  avatars: string[];
 }
 
 /** A list of users belonging to a channel, along with their role. */
@@ -1046,22 +1048,6 @@ export interface Notification {
   topic_id: string;
   /** category. */
   category: number;
-}
-
-/**  */
-export interface EmojiRecent {
-  /** ID of the emoji. */
-  emoji_recents_id: string;
-  /**  */
-  emoji_id: string;
-  /** The UNIX time (for gRPC clients) or ISO string (for REST clients) when the emoji was created. */
-  update_time_seconds: number;
-}
-
-/** A collection of zero or more notifications. */
-export interface EmojiRecentList {
-  /** Collection of emojiRecents. */
-  emoji_recents: EmojiRecent[];
 }
 
 /** A collection of zero or more notifications. */
@@ -2921,6 +2907,7 @@ export interface StreamingChannelUser {
   participant: string;
   /** true for the stream's publisher; listed viewers (at most 100 per channel) are false */
   is_publisher: boolean;
+  avatar: string;
 }
 
 /** A list of users belonging to a channel, along with their role. */
@@ -6867,7 +6854,6 @@ function createBaseMessageReaction(): MessageReaction {
     message_sender_id: "0",
     is_public: false,
     topic_id: "0",
-    emoji_recent_id: "0",
   };
 }
 
@@ -6917,9 +6903,6 @@ export const MessageReaction = {
     }
     if (message.topic_id !== "0") {
       writer.uint32(120).int64(message.topic_id);
-    }
-    if (message.emoji_recent_id !== "0") {
-      writer.uint32(128).int64(message.emoji_recent_id);
     }
     return writer;
   },
@@ -7036,13 +7019,6 @@ export const MessageReaction = {
 
           message.topic_id = longToString(reader.int64() as Long);
           continue;
-        case 16:
-          if (tag !== 128) {
-            break;
-          }
-
-          message.emoji_recent_id = longToString(reader.int64() as Long);
-          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -7069,7 +7045,6 @@ export const MessageReaction = {
       message_sender_id: isSet(object.message_sender_id) ? globalThis.String(object.message_sender_id) : "0",
       is_public: isSet(object.is_public) ? globalThis.Boolean(object.is_public) : false,
       topic_id: isSet(object.topic_id) ? globalThis.String(object.topic_id) : "0",
-      emoji_recent_id: isSet(object.emoji_recent_id) ? globalThis.String(object.emoji_recent_id) : "0",
     };
   },
 
@@ -7120,9 +7095,6 @@ export const MessageReaction = {
     if (message.topic_id !== "0") {
       obj.topic_id = message.topic_id;
     }
-    if (message.emoji_recent_id !== "0") {
-      obj.emoji_recent_id = message.emoji_recent_id;
-    }
     return obj;
   },
 
@@ -7146,7 +7118,6 @@ export const MessageReaction = {
     message.message_sender_id = object.message_sender_id ?? "0";
     message.is_public = object.is_public ?? false;
     message.topic_id = object.topic_id ?? "0";
-    message.emoji_recent_id = object.emoji_recent_id ?? "0";
     return message;
   },
 };
@@ -8825,7 +8796,7 @@ export const ChannelUserList_ChannelUser = {
 };
 
 function createBaseVoiceChannelUser(): VoiceChannelUser {
-  return { user_ids: [], channel_id: "0", room_name: "", share_screen_ids: [], peer_ids: [] };
+  return { user_ids: [], channel_id: "0", room_name: "", share_screen_ids: [], peer_ids: [], names: [], avatars: [] };
 }
 
 export const VoiceChannelUser = {
@@ -8847,6 +8818,12 @@ export const VoiceChannelUser = {
       writer.int32(v);
     }
     writer.ldelim();
+    for (const v of message.names) {
+      writer.uint32(50).string(v!);
+    }
+    for (const v of message.avatars) {
+      writer.uint32(58).string(v!);
+    }
     return writer;
   },
 
@@ -8902,6 +8879,20 @@ export const VoiceChannelUser = {
           }
 
           break;
+        case 6:
+          if (tag !== 50) {
+            break;
+          }
+
+          message.names.push(reader.string());
+          continue;
+        case 7:
+          if (tag !== 58) {
+            break;
+          }
+
+          message.avatars.push(reader.string());
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -8920,6 +8911,8 @@ export const VoiceChannelUser = {
         ? object.share_screen_ids.map((e: any) => globalThis.String(e))
         : [],
       peer_ids: globalThis.Array.isArray(object?.peer_ids) ? object.peer_ids.map((e: any) => globalThis.Number(e)) : [],
+      names: globalThis.Array.isArray(object?.names) ? object.names.map((e: any) => globalThis.String(e)) : [],
+      avatars: globalThis.Array.isArray(object?.avatars) ? object.avatars.map((e: any) => globalThis.String(e)) : [],
     };
   },
 
@@ -8940,6 +8933,12 @@ export const VoiceChannelUser = {
     if (message.peer_ids?.length) {
       obj.peer_ids = message.peer_ids.map((e) => Math.round(e));
     }
+    if (message.names?.length) {
+      obj.names = message.names;
+    }
+    if (message.avatars?.length) {
+      obj.avatars = message.avatars;
+    }
     return obj;
   },
 
@@ -8953,6 +8952,8 @@ export const VoiceChannelUser = {
     message.room_name = object.room_name ?? "";
     message.share_screen_ids = object.share_screen_ids?.map((e) => e) || [];
     message.peer_ids = object.peer_ids?.map((e) => e) || [];
+    message.names = object.names?.map((e) => e) || [];
+    message.avatars = object.avatars?.map((e) => e) || [];
     return message;
   },
 };
@@ -11371,156 +11372,6 @@ export const Notification = {
       : undefined;
     message.topic_id = object.topic_id ?? "0";
     message.category = object.category ?? 0;
-    return message;
-  },
-};
-
-function createBaseEmojiRecent(): EmojiRecent {
-  return { emoji_recents_id: "0", emoji_id: "0", update_time_seconds: 0 };
-}
-
-export const EmojiRecent = {
-  encode(message: EmojiRecent, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
-    if (message.emoji_recents_id !== "0") {
-      writer.uint32(8).int64(message.emoji_recents_id);
-    }
-    if (message.emoji_id !== "0") {
-      writer.uint32(16).int64(message.emoji_id);
-    }
-    if (message.update_time_seconds !== 0) {
-      writer.uint32(24).uint32(message.update_time_seconds);
-    }
-    return writer;
-  },
-
-  decode(input: _m0.Reader | Uint8Array, length?: number): EmojiRecent {
-    const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
-    let end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseEmojiRecent();
-    while (reader.pos < end) {
-      const tag = reader.uint32();
-      switch (tag >>> 3) {
-        case 1:
-          if (tag !== 8) {
-            break;
-          }
-
-          message.emoji_recents_id = longToString(reader.int64() as Long);
-          continue;
-        case 2:
-          if (tag !== 16) {
-            break;
-          }
-
-          message.emoji_id = longToString(reader.int64() as Long);
-          continue;
-        case 3:
-          if (tag !== 24) {
-            break;
-          }
-
-          message.update_time_seconds = reader.uint32();
-          continue;
-      }
-      if ((tag & 7) === 4 || tag === 0) {
-        break;
-      }
-      reader.skipType(tag & 7);
-    }
-    return message;
-  },
-
-  fromJSON(object: any): EmojiRecent {
-    return {
-      emoji_recents_id: isSet(object.emoji_recents_id) ? globalThis.String(object.emoji_recents_id) : "0",
-      emoji_id: isSet(object.emoji_id) ? globalThis.String(object.emoji_id) : "0",
-      update_time_seconds: isSet(object.update_time_seconds) ? globalThis.Number(object.update_time_seconds) : 0,
-    };
-  },
-
-  toJSON(message: EmojiRecent): unknown {
-    const obj: any = {};
-    if (message.emoji_recents_id !== "0") {
-      obj.emoji_recents_id = message.emoji_recents_id;
-    }
-    if (message.emoji_id !== "0") {
-      obj.emoji_id = message.emoji_id;
-    }
-    if (message.update_time_seconds !== 0) {
-      obj.update_time_seconds = Math.round(message.update_time_seconds);
-    }
-    return obj;
-  },
-
-  create<I extends Exact<DeepPartial<EmojiRecent>, I>>(base?: I): EmojiRecent {
-    return EmojiRecent.fromPartial(base ?? ({} as any));
-  },
-  fromPartial<I extends Exact<DeepPartial<EmojiRecent>, I>>(object: I): EmojiRecent {
-    const message = createBaseEmojiRecent();
-    message.emoji_recents_id = object.emoji_recents_id ?? "0";
-    message.emoji_id = object.emoji_id ?? "0";
-    message.update_time_seconds = object.update_time_seconds ?? 0;
-    return message;
-  },
-};
-
-function createBaseEmojiRecentList(): EmojiRecentList {
-  return { emoji_recents: [] };
-}
-
-export const EmojiRecentList = {
-  encode(message: EmojiRecentList, writer: _m0.Writer = _m0.Writer.create()): _m0.Writer {
-    for (const v of message.emoji_recents) {
-      EmojiRecent.encode(v!, writer.uint32(10).fork()).ldelim();
-    }
-    return writer;
-  },
-
-  decode(input: _m0.Reader | Uint8Array, length?: number): EmojiRecentList {
-    const reader = input instanceof _m0.Reader ? input : _m0.Reader.create(input);
-    let end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseEmojiRecentList();
-    while (reader.pos < end) {
-      const tag = reader.uint32();
-      switch (tag >>> 3) {
-        case 1:
-          if (tag !== 10) {
-            break;
-          }
-
-          message.emoji_recents.push(EmojiRecent.decode(reader, reader.uint32()));
-          continue;
-      }
-      if ((tag & 7) === 4 || tag === 0) {
-        break;
-      }
-      reader.skipType(tag & 7);
-    }
-    return message;
-  },
-
-  fromJSON(object: any): EmojiRecentList {
-    return {
-      emoji_recents: globalThis.Array.isArray(object?.emoji_recents)
-        ? object.emoji_recents.map((e: any) => EmojiRecent.fromJSON(e))
-        : [],
-    };
-  },
-
-  toJSON(message: EmojiRecentList): unknown {
-    const obj: any = {};
-    if (message.emoji_recents?.length) {
-      obj.emoji_recents = message.emoji_recents.map((e) => EmojiRecent.toJSON(e));
-    }
-    return obj;
-  },
-
-  create<I extends Exact<DeepPartial<EmojiRecentList>, I>>(base?: I): EmojiRecentList {
-    return EmojiRecentList.fromPartial(base ?? ({} as any));
-  },
-  fromPartial<I extends Exact<DeepPartial<EmojiRecentList>, I>>(object: I): EmojiRecentList {
-    const message = createBaseEmojiRecentList();
-    message.emoji_recents = object.emoji_recents?.map((e) => EmojiRecent.fromPartial(e)) || [];
     return message;
   },
 };
@@ -30277,7 +30128,7 @@ export const StreamHttpCallbackResponse = {
 };
 
 function createBaseStreamingChannelUser(): StreamingChannelUser {
-  return { id: "0", user_id: "0", channel_id: "0", participant: "", is_publisher: false };
+  return { id: "0", user_id: "0", channel_id: "0", participant: "", is_publisher: false, avatar: "" };
 }
 
 export const StreamingChannelUser = {
@@ -30296,6 +30147,9 @@ export const StreamingChannelUser = {
     }
     if (message.is_publisher !== false) {
       writer.uint32(40).bool(message.is_publisher);
+    }
+    if (message.avatar !== "") {
+      writer.uint32(50).string(message.avatar);
     }
     return writer;
   },
@@ -30342,6 +30196,13 @@ export const StreamingChannelUser = {
 
           message.is_publisher = reader.bool();
           continue;
+        case 6:
+          if (tag !== 50) {
+            break;
+          }
+
+          message.avatar = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -30358,6 +30219,7 @@ export const StreamingChannelUser = {
       channel_id: isSet(object.channel_id) ? globalThis.String(object.channel_id) : "0",
       participant: isSet(object.participant) ? globalThis.String(object.participant) : "",
       is_publisher: isSet(object.is_publisher) ? globalThis.Boolean(object.is_publisher) : false,
+      avatar: isSet(object.avatar) ? globalThis.String(object.avatar) : "",
     };
   },
 
@@ -30378,6 +30240,9 @@ export const StreamingChannelUser = {
     if (message.is_publisher !== false) {
       obj.is_publisher = message.is_publisher;
     }
+    if (message.avatar !== "") {
+      obj.avatar = message.avatar;
+    }
     return obj;
   },
 
@@ -30391,6 +30256,7 @@ export const StreamingChannelUser = {
     message.channel_id = object.channel_id ?? "0";
     message.participant = object.participant ?? "";
     message.is_publisher = object.is_publisher ?? false;
+    message.avatar = object.avatar ?? "";
     return message;
   },
 };

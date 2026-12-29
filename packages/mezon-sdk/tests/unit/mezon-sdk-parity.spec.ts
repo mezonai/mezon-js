@@ -67,6 +67,8 @@ describe("mezon-sdk protocol parity and CDN signature", () => {
     expect(ApiNameEnum.ListChannelDescs).toBe(0);
     expect(ApiNameEnum.ListQuickMenuAccess).toBe(12);
     expect(ApiNameEnum.ListChannelVoiceUsers).toBe(44);
+    expect((ApiNameEnum as unknown as Record<string, unknown>).EmojiRecentList).toBeUndefined();
+    expect(ApiNameEnum.GetListEmojisByUserId).toBe(16);
     expect((ApiNameEnum as unknown as Record<string, unknown>).ListUserOnline).toBeUndefined();
     expect(ApiNameEnum.ListNotifications).toBe(46);
     expect(ApiNameEnum.GenerateMeetToken).toBe(165);

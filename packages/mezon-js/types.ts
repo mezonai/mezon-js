@@ -2919,16 +2919,6 @@ export interface ApiEmojiListedResponse {
   emoji_list?: Array<ApiClanEmoji>;
 }
 
-/**  */
-export interface ApiEmojiRecent {
-  //ID of the emoji.
-  emoji_recents_id?: string;
-  //
-  emoji_id?: string;
-  //The UNIX time (for gRPC clients) or ISO string (for REST clients) when the emoji was created.
-  update_time?: string;
-}
-
 export interface ApiAddFriendsResponse {
   ids?: Array<string>;
   usernames?: Array<string>;
@@ -3360,8 +3350,6 @@ export interface ApiMessageReaction {
   message_id: string;
   //
   topic_id?: string;
-  //
-  emoji_recent_id?: string;
 }
 
 export interface ApiListChannelAppsResponse {
@@ -4421,6 +4409,8 @@ export interface ApiStreamingChannelUser {
   is_publisher?: boolean;
   //
   participant?: string;
+  //
+  avatar?: string;
   //user for a channel.
   user_id?: string;
 }
@@ -4787,6 +4777,12 @@ export interface ApiVoiceChannelUser {
   user_ids?: Array<string>;
   //share screen list.
   share_screen_ids?: Array<string>;
+  //peer ids.
+  peer_ids?: Array<number>;
+  //display names aligned with user_ids.
+  names?: Array<string>;
+  //avatars aligned with user_ids.
+  avatars?: Array<string>;
 }
 
 /** A list of users belonging to a channel, along with their role. */
@@ -4849,12 +4845,6 @@ export interface ApiWebhookGenerateResponse {
 export interface ApiWebhookListResponse {
   //
   webhooks?: Array<ApiWebhook>;
-}
-
-/** A collection of zero or more notifications. */
-export interface ApiEmojiRecentList {
-  //Collection of emojiRecents.
-  emoji_recents?: Array<ApiEmojiRecent>;
 }
 
 /** Represents an event to be passed through the server to registered event handlers. */

@@ -1376,4 +1376,79 @@ describe("mezon-js listClanUsers paging", () => {
       },
     });
   });
+
+  it("keeps slot 15 reserved after removing EmojiRecentList", () => {
+    const { transport } = createClientWithMockSend();
+    expect(transport.getApiFromPath("EmojiRecentList")).toBeUndefined();
+    expect(transport.getApiFromPath("GetListEmojisByUserId")).toBe(16);
+    expect((Client.prototype as unknown as Record<string, unknown>).emojiRecentList).toBeUndefined();
+  });
+
+  it("preserves voice participant names, avatars, and peer_ids in listChannelVoiceUsers", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    setReply(
+      tsproto.VoiceChannelUserList.encode(
+        tsproto.VoiceChannelUserList.fromPartial({
+          voice_channel_users: [
+            {
+              channel_id: "500",
+              room_name: "voice-room",
+              user_ids: ["1001", "1002"],
+              share_screen_ids: ["1002"],
+              peer_ids: [11, 12],
+              names: ["Alice Clan", "Bob Display"],
+              avatars: ["https://cdn/alice.png", "https://cdn/bob.png"],
+            },
+          ],
+        }),
+      ).finish(),
+    );
+
+    const res = await client.listChannelVoiceUsers(dummySession, "10", 50);
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListChannelVoiceUsers");
+    expect(res.voice_channel_users).toHaveLength(1);
+    expect(res.voice_channel_users![0]).toEqual({
+      id: undefined,
+      channel_id: "500",
+      room_name: "voice-room",
+      user_ids: ["1001", "1002"],
+      share_screen_ids: ["1002"],
+      peer_ids: [11, 12],
+      names: ["Alice Clan", "Bob Display"],
+      avatars: ["https://cdn/alice.png", "https://cdn/bob.png"],
+    });
+  });
+
+  it("preserves participant and avatar in listStreamingChannelUsers", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    setReply(
+      tsproto.StreamingChannelUserList.encode(
+        tsproto.StreamingChannelUserList.fromPartial({
+          streaming_channel_users: [
+            {
+              id: "1",
+              channel_id: "600",
+              user_id: "1003",
+              participant: "Streamer Carol",
+              avatar: "https://cdn/carol.png",
+              is_publisher: true,
+            },
+          ],
+        }),
+      ).finish(),
+    );
+
+    const res = await client.listStreamingChannelUsers(dummySession, "10", "600", 10);
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/ListStreamingChannelUsers");
+    expect(res.streaming_channel_users).toEqual([
+      {
+        id: "1",
+        channel_id: "600",
+        user_id: "1003",
+        participant: "Streamer Carol",
+        avatar: "https://cdn/carol.png",
+        is_publisher: true,
+      },
+    ]);
+  });
 });

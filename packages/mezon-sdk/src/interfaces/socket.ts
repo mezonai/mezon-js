@@ -501,8 +501,6 @@ export interface MessageReaction {
   is_public: boolean;
   /** topic id */
   topic_id: string;
-  /** emoji_recent_id */
-  emoji_recent_id: string;
 }
 
 export interface ChannelDeletedEvent {
