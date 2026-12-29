@@ -4414,14 +4414,11 @@ export interface ApiStreamingChannelResponse {
 
 /** A list of users belonging to a channel, along with their role. */
 export interface ApiStreamingChannelUser {
-  //
+  avatar?: string;
   channel_id?: string;
-  //
   id?: string;
   is_publisher?: boolean;
-  //
   participant?: string;
-  //user for a channel.
   user_id?: string;
 }
 

@@ -4424,6 +4424,7 @@ export class Client {
             channel_id: gu.channel_id,
             user_id: gu.user_id,
             participant: gu.participant,
+            avatar: gu.avatar,
             is_publisher: gu.is_publisher,
           });
         });

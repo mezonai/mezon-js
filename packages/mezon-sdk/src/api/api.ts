@@ -2921,6 +2921,7 @@ export interface StreamingChannelUser {
   participant: string;
   /** true for the stream's publisher; listed viewers (at most 100 per channel) are false */
   is_publisher: boolean;
+  avatar: string;
 }
 
 /** A list of users belonging to a channel, along with their role. */
@@ -30277,7 +30278,7 @@ export const StreamHttpCallbackResponse = {
 };
 
 function createBaseStreamingChannelUser(): StreamingChannelUser {
-  return { id: "0", user_id: "0", channel_id: "0", participant: "", is_publisher: false };
+  return { id: "0", user_id: "0", channel_id: "0", participant: "", is_publisher: false, avatar: "" };
 }
 
 export const StreamingChannelUser = {
@@ -30296,6 +30297,9 @@ export const StreamingChannelUser = {
     }
     if (message.is_publisher !== false) {
       writer.uint32(40).bool(message.is_publisher);
+    }
+    if (message.avatar !== "") {
+      writer.uint32(50).string(message.avatar);
     }
     return writer;
   },
@@ -30342,6 +30346,13 @@ export const StreamingChannelUser = {
 
           message.is_publisher = reader.bool();
           continue;
+        case 6:
+          if (tag !== 50) {
+            break;
+          }
+
+          message.avatar = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -30358,6 +30369,7 @@ export const StreamingChannelUser = {
       channel_id: isSet(object.channel_id) ? globalThis.String(object.channel_id) : "0",
       participant: isSet(object.participant) ? globalThis.String(object.participant) : "",
       is_publisher: isSet(object.is_publisher) ? globalThis.Boolean(object.is_publisher) : false,
+      avatar: isSet(object.avatar) ? globalThis.String(object.avatar) : "",
     };
   },
 
@@ -30378,6 +30390,9 @@ export const StreamingChannelUser = {
     if (message.is_publisher !== false) {
       obj.is_publisher = message.is_publisher;
     }
+    if (message.avatar !== "") {
+      obj.avatar = message.avatar;
+    }
     return obj;
   },
 
@@ -30391,6 +30406,7 @@ export const StreamingChannelUser = {
     message.channel_id = object.channel_id ?? "0";
     message.participant = object.participant ?? "";
     message.is_publisher = object.is_publisher ?? false;
+    message.avatar = object.avatar ?? "";
     return message;
   },
 };
