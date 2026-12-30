@@ -781,6 +781,8 @@ export interface VoiceChannelUser {
   names: string[];
   /** avatars aligned with user_ids */
   avatars: string[];
+  /** device types aligned with user_ids ("desktop" or "mobile") */
+  device_types: string[];
 }
 
 /** A list of users belonging to a channel, along with their role. */
@@ -8796,7 +8798,16 @@ export const ChannelUserList_ChannelUser = {
 };
 
 function createBaseVoiceChannelUser(): VoiceChannelUser {
-  return { user_ids: [], channel_id: "0", room_name: "", share_screen_ids: [], peer_ids: [], names: [], avatars: [] };
+  return {
+    user_ids: [],
+    channel_id: "0",
+    room_name: "",
+    share_screen_ids: [],
+    peer_ids: [],
+    names: [],
+    avatars: [],
+    device_types: [],
+  };
 }
 
 export const VoiceChannelUser = {
@@ -8823,6 +8834,9 @@ export const VoiceChannelUser = {
     }
     for (const v of message.avatars) {
       writer.uint32(58).string(v!);
+    }
+    for (const v of message.device_types) {
+      writer.uint32(66).string(v!);
     }
     return writer;
   },
@@ -8893,6 +8907,13 @@ export const VoiceChannelUser = {
 
           message.avatars.push(reader.string());
           continue;
+        case 8:
+          if (tag !== 66) {
+            break;
+          }
+
+          message.device_types.push(reader.string());
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -8913,6 +8934,9 @@ export const VoiceChannelUser = {
       peer_ids: globalThis.Array.isArray(object?.peer_ids) ? object.peer_ids.map((e: any) => globalThis.Number(e)) : [],
       names: globalThis.Array.isArray(object?.names) ? object.names.map((e: any) => globalThis.String(e)) : [],
       avatars: globalThis.Array.isArray(object?.avatars) ? object.avatars.map((e: any) => globalThis.String(e)) : [],
+      device_types: globalThis.Array.isArray(object?.device_types)
+        ? object.device_types.map((e: any) => globalThis.String(e))
+        : [],
     };
   },
 
@@ -8939,6 +8963,9 @@ export const VoiceChannelUser = {
     if (message.avatars?.length) {
       obj.avatars = message.avatars;
     }
+    if (message.device_types?.length) {
+      obj.device_types = message.device_types;
+    }
     return obj;
   },
 
@@ -8954,6 +8981,7 @@ export const VoiceChannelUser = {
     message.peer_ids = object.peer_ids?.map((e) => e) || [];
     message.names = object.names?.map((e) => e) || [];
     message.avatars = object.avatars?.map((e) => e) || [];
+    message.device_types = object.device_types?.map((e) => e) || [];
     return message;
   },
 };

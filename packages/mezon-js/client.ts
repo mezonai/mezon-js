@@ -2399,6 +2399,7 @@ export class Client {
             peer_ids: gu.peer_ids,
             names: gu.names,
             avatars: gu.avatars,
+            device_types: gu.device_types,
           });
         });
         return Promise.resolve(result);

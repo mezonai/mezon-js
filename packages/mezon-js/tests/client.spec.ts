@@ -21,6 +21,8 @@ import type {
   MezonUpdateClanDescBody,
   MezonUpdateEventBody,
   UserDecorationUpdatedEvent,
+  VoiceJoinedEvent,
+  VoiceLeavedEvent,
 } from "../types";
 
 const dummySession: ApiSession = {
@@ -1384,7 +1386,7 @@ describe("mezon-js listClanUsers paging", () => {
     expect((Client.prototype as unknown as Record<string, unknown>).emojiRecentList).toBeUndefined();
   });
 
-  it("preserves voice participant names, avatars, and peer_ids in listChannelVoiceUsers", async () => {
+  it("preserves voice participant names, avatars, peer_ids, and device_types in listChannelVoiceUsers", async () => {
     const { client, sent, setReply } = createClientWithMockSend();
     setReply(
       tsproto.VoiceChannelUserList.encode(
@@ -1393,11 +1395,12 @@ describe("mezon-js listClanUsers paging", () => {
             {
               channel_id: "500",
               room_name: "voice-room",
-              user_ids: ["1001", "1002"],
+              user_ids: ["1001", "1001", "1002"],
               share_screen_ids: ["1002"],
-              peer_ids: [11, 12],
-              names: ["Alice Clan", "Bob Display"],
-              avatars: ["https://cdn/alice.png", "https://cdn/bob.png"],
+              peer_ids: [11, 12, 13],
+              names: ["Alice Clan", "Alice Clan", "Bob Display"],
+              avatars: ["https://cdn/alice.png", "https://cdn/alice.png", "https://cdn/bob.png"],
+              device_types: ["desktop", "mobile", "desktop"],
             },
           ],
         }),
@@ -1411,12 +1414,94 @@ describe("mezon-js listClanUsers paging", () => {
       id: undefined,
       channel_id: "500",
       room_name: "voice-room",
-      user_ids: ["1001", "1002"],
+      user_ids: ["1001", "1001", "1002"],
       share_screen_ids: ["1002"],
-      peer_ids: [11, 12],
-      names: ["Alice Clan", "Bob Display"],
-      avatars: ["https://cdn/alice.png", "https://cdn/bob.png"],
+      peer_ids: [11, 12, 13],
+      names: ["Alice Clan", "Alice Clan", "Bob Display"],
+      avatars: ["https://cdn/alice.png", "https://cdn/alice.png", "https://cdn/bob.png"],
+      device_types: ["desktop", "mobile", "desktop"],
     });
+  });
+
+  it("preserves peer_id and device_type in VoiceJoinedEvent and VoiceLeavedEvent dispatch", async () => {
+    const client = new Client("defaultkey", "127.0.0.1", "7350", false, 5000, false);
+    const transport = (client as unknown as { transport: MezonTransport }).transport;
+    let capturedHandlers: Parameters<MezonTransport["connect"]>[4] | undefined;
+    jest
+      .spyOn(transport, "connect")
+      .mockImplementation((_sid, _url, _cs, _v, handlers) => {
+        capturedHandlers = handlers;
+        handlers.onOpen({} as Event);
+      });
+
+    await client.connect("sid", "127.0.0.1:7350", false, false);
+
+    const joinedEvents: VoiceJoinedEvent[] = [];
+    const leavedEvents: VoiceLeavedEvent[] = [];
+    client.onvoicejoined = (ev) => joinedEvents.push(ev);
+    client.onvoiceleaved = (ev) => leavedEvents.push(ev);
+
+    const joinedEnv = rtapi.Envelope.decode(
+      rtapi.Envelope.encode(
+        rtapi.Envelope.fromPartial({
+          voice_joined_event: {
+            clan_id: "10",
+            clan_name: "Clan",
+            id: "j1",
+            participant: "Alice",
+            user_id: "1001",
+            voice_channel_label: "Voice",
+            voice_channel_id: "500",
+            last_screenshot: "https://cdn/alice.png",
+            peer_id: 12,
+            device_type: "mobile",
+          },
+        }),
+      ).finish(),
+    );
+    const leavedEnv = rtapi.Envelope.decode(
+      rtapi.Envelope.encode(
+        rtapi.Envelope.fromPartial({
+          voice_leaved_event: {
+            id: "l1",
+            clan_id: "10",
+            voice_channel_id: "500",
+            voice_user_id: "1001",
+            peer_id: 12,
+            device_type: "mobile",
+          },
+        }),
+      ).finish(),
+    );
+
+    await capturedHandlers!.onMessage(0, 0, joinedEnv);
+    await capturedHandlers!.onMessage(0, 0, leavedEnv);
+
+    expect(joinedEvents).toEqual([
+      {
+        clan_id: "10",
+        clan_name: "Clan",
+        id: "j1",
+        participant: "Alice",
+        user_id: "1001",
+        voice_channel_label: "Voice",
+        voice_channel_id: "500",
+        last_screenshot: "https://cdn/alice.png",
+        peer_id: 12,
+        device_type: "mobile",
+      },
+    ]);
+    expect(leavedEvents).toEqual([
+      {
+        id: "l1",
+        clan_id: "10",
+        voice_channel_id: "500",
+        voice_user_id: "1001",
+        peer_id: 12,
+        device_type: "mobile",
+      },
+    ]);
+    client.disconnect(false);
   });
 
   it("preserves participant and avatar in listStreamingChannelUsers", async () => {

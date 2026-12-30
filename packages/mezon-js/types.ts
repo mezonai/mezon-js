@@ -525,6 +525,8 @@ export interface VoiceLeavedEvent {
   voice_channel_id: string;
   // voice user id
   voice_user_id: string;
+  peer_id?: number;
+  device_type?: string;
 }
 
 export interface VoiceJoinedEvent {
@@ -544,6 +546,8 @@ export interface VoiceJoinedEvent {
   voice_channel_id: string;
   // last screenshot
   last_screenshot: string;
+  peer_id?: number;
+  device_type?: string;
 }
 
 export interface CustomStatusEvent {
@@ -4783,6 +4787,7 @@ export interface ApiVoiceChannelUser {
   names?: Array<string>;
   //avatars aligned with user_ids.
   avatars?: Array<string>;
+  device_types?: Array<string>;
 }
 
 /** A list of users belonging to a channel, along with their role. */
