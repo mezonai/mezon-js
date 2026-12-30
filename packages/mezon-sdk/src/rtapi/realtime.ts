@@ -1119,6 +1119,8 @@ export interface VoiceLeavedEvent {
   voice_user_id: string;
   /** peer id */
   peer_id: number;
+  /** device type ("desktop" or "mobile") */
+  device_type: string;
 }
 
 /** Voice Joined event */
@@ -1141,6 +1143,8 @@ export interface VoiceJoinedEvent {
   last_screenshot: string;
   /** peer id */
   peer_id: number;
+  /** device type ("desktop" or "mobile") */
+  device_type: string;
 }
 
 /** Voice start event */
@@ -9727,7 +9731,7 @@ export const MessageTypingEvent = {
 };
 
 function createBaseVoiceLeavedEvent(): VoiceLeavedEvent {
-  return { id: "", clan_id: "0", voice_channel_id: "0", voice_user_id: "0", peer_id: 0 };
+  return { id: "", clan_id: "0", voice_channel_id: "0", voice_user_id: "0", peer_id: 0, device_type: "" };
 }
 
 export const VoiceLeavedEvent = {
@@ -9746,6 +9750,9 @@ export const VoiceLeavedEvent = {
     }
     if (message.peer_id !== 0) {
       writer.uint32(40).int32(message.peer_id);
+    }
+    if (message.device_type !== "") {
+      writer.uint32(50).string(message.device_type);
     }
     return writer;
   },
@@ -9792,6 +9799,13 @@ export const VoiceLeavedEvent = {
 
           message.peer_id = reader.int32();
           continue;
+        case 6:
+          if (tag !== 50) {
+            break;
+          }
+
+          message.device_type = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -9808,6 +9822,7 @@ export const VoiceLeavedEvent = {
       voice_channel_id: isSet(object.voice_channel_id) ? globalThis.String(object.voice_channel_id) : "0",
       voice_user_id: isSet(object.voice_user_id) ? globalThis.String(object.voice_user_id) : "0",
       peer_id: isSet(object.peer_id) ? globalThis.Number(object.peer_id) : 0,
+      device_type: isSet(object.device_type) ? globalThis.String(object.device_type) : "",
     };
   },
 
@@ -9828,6 +9843,9 @@ export const VoiceLeavedEvent = {
     if (message.peer_id !== 0) {
       obj.peer_id = Math.round(message.peer_id);
     }
+    if (message.device_type !== "") {
+      obj.device_type = message.device_type;
+    }
     return obj;
   },
 
@@ -9841,6 +9859,7 @@ export const VoiceLeavedEvent = {
     message.voice_channel_id = object.voice_channel_id ?? "0";
     message.voice_user_id = object.voice_user_id ?? "0";
     message.peer_id = object.peer_id ?? 0;
+    message.device_type = object.device_type ?? "";
     return message;
   },
 };
@@ -9856,6 +9875,7 @@ function createBaseVoiceJoinedEvent(): VoiceJoinedEvent {
     voice_channel_id: "0",
     last_screenshot: "",
     peer_id: 0,
+    device_type: "",
   };
 }
 
@@ -9887,6 +9907,9 @@ export const VoiceJoinedEvent = {
     }
     if (message.peer_id !== 0) {
       writer.uint32(72).int32(message.peer_id);
+    }
+    if (message.device_type !== "") {
+      writer.uint32(82).string(message.device_type);
     }
     return writer;
   },
@@ -9961,6 +9984,13 @@ export const VoiceJoinedEvent = {
 
           message.peer_id = reader.int32();
           continue;
+        case 10:
+          if (tag !== 82) {
+            break;
+          }
+
+          message.device_type = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -9981,6 +10011,7 @@ export const VoiceJoinedEvent = {
       voice_channel_id: isSet(object.voice_channel_id) ? globalThis.String(object.voice_channel_id) : "0",
       last_screenshot: isSet(object.last_screenshot) ? globalThis.String(object.last_screenshot) : "",
       peer_id: isSet(object.peer_id) ? globalThis.Number(object.peer_id) : 0,
+      device_type: isSet(object.device_type) ? globalThis.String(object.device_type) : "",
     };
   },
 
@@ -10013,6 +10044,9 @@ export const VoiceJoinedEvent = {
     if (message.peer_id !== 0) {
       obj.peer_id = Math.round(message.peer_id);
     }
+    if (message.device_type !== "") {
+      obj.device_type = message.device_type;
+    }
     return obj;
   },
 
@@ -10030,6 +10064,7 @@ export const VoiceJoinedEvent = {
     message.voice_channel_id = object.voice_channel_id ?? "0";
     message.last_screenshot = object.last_screenshot ?? "";
     message.peer_id = object.peer_id ?? 0;
+    message.device_type = object.device_type ?? "";
     return message;
   },
 };
