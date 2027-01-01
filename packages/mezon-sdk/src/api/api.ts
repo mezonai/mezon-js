@@ -2351,6 +2351,8 @@ export interface UploadAttachmentRequest {
   channel_id: string;
   /** need to transcode */
   transcode_hls: boolean;
+  /** Optional hex-encoded SHA-256 content hash for upload deduplication */
+  sha256: string;
 }
 
 export interface ListMessageMentionRequest {
@@ -23957,6 +23959,7 @@ function createBaseUploadAttachmentRequest(): UploadAttachmentRequest {
     part_count: 0,
     channel_id: "0",
     transcode_hls: false,
+    sha256: "",
   };
 }
 
@@ -23985,6 +23988,9 @@ export const UploadAttachmentRequest = {
     }
     if (message.transcode_hls !== false) {
       writer.uint32(64).bool(message.transcode_hls);
+    }
+    if (message.sha256 !== "") {
+      writer.uint32(74).string(message.sha256);
     }
     return writer;
   },
@@ -24052,6 +24058,13 @@ export const UploadAttachmentRequest = {
 
           message.transcode_hls = reader.bool();
           continue;
+        case 9:
+          if (tag !== 74) {
+            break;
+          }
+
+          message.sha256 = reader.string();
+          continue;
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -24071,6 +24084,7 @@ export const UploadAttachmentRequest = {
       part_count: isSet(object.part_count) ? globalThis.Number(object.part_count) : 0,
       channel_id: isSet(object.channel_id) ? globalThis.String(object.channel_id) : "0",
       transcode_hls: isSet(object.transcode_hls) ? globalThis.Boolean(object.transcode_hls) : false,
+      sha256: isSet(object.sha256) ? globalThis.String(object.sha256) : "",
     };
   },
 
@@ -24100,6 +24114,9 @@ export const UploadAttachmentRequest = {
     if (message.transcode_hls !== false) {
       obj.transcode_hls = message.transcode_hls;
     }
+    if (message.sha256 !== "") {
+      obj.sha256 = message.sha256;
+    }
     return obj;
   },
 
@@ -24116,6 +24133,7 @@ export const UploadAttachmentRequest = {
     message.part_count = object.part_count ?? 0;
     message.channel_id = object.channel_id ?? "0";
     message.transcode_hls = object.transcode_hls ?? false;
+    message.sha256 = object.sha256 ?? "";
     return message;
   },
 };

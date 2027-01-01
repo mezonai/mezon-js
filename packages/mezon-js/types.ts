@@ -4609,6 +4609,8 @@ export interface ApiUploadAttachmentRequest {
   channel_id?: string;
   // need to transcode
   transcode_hls?: boolean;
+  // Optional hex-encoded SHA-256 content hash for upload deduplication
+  sha256?: string;
 }
 
 export interface ApiUploadBatchAttachmentRequest {
