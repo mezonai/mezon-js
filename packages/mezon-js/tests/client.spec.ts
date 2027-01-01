@@ -1536,4 +1536,59 @@ describe("mezon-js listClanUsers paging", () => {
       },
     ]);
   });
+
+  it("encodes sha256 in uploadAttachmentFile, multipartUploadAttachmentFile, and uploadBatchAttachmentFile", async () => {
+    const { client, sent, setReply } = createClientWithMockSend();
+    const sha256 = "a".repeat(64);
+    const sha256Second = "b".repeat(64);
+
+    setReply(
+      tsproto.UploadAttachment.encode(
+        tsproto.UploadAttachment.fromPartial({ filename: "f1.bin", url: "", type_cdn: 1 }),
+      ).finish(),
+    );
+    await client.uploadAttachmentFile(dummySession, {
+      channel_id: "500",
+      filename: "f1.bin",
+      size: 12,
+      sha256,
+    });
+    expect(sent[0].urlPath).toBe("/mezon.api.Mezon/UploadAttachmentFile");
+    expect(tsproto.UploadAttachmentRequest.decode(sent[0].body).sha256).toBe(sha256);
+
+    setReply(
+      tsproto.MultipartUploadAttachment.encode(
+        tsproto.MultipartUploadAttachment.fromPartial({ filename: "mp.bin", upload_id: "", urls: [], type_cdn: 1 }),
+      ).finish(),
+    );
+    await client.multipartUploadAttachmentFile(dummySession, {
+      channel_id: "500",
+      filename: "mp.bin",
+      size: 100,
+      part_count: 2,
+      sha256,
+    });
+    expect(sent[1].urlPath).toBe("/mezon.api.Mezon/MultipartUploadAttachmentFileStart");
+    expect(tsproto.UploadAttachmentRequest.decode(sent[1].body).sha256).toBe(sha256);
+
+    setReply(
+      tsproto.UploadAttachmentBatch.encode(
+        tsproto.UploadAttachmentBatch.fromPartial({
+          uploaded_files: [
+            { filename: "b1.bin", url: "", type_cdn: 1 },
+            { filename: "b2.bin", url: "https://cdn/b2", type_cdn: 1 },
+          ],
+        }),
+      ).finish(),
+    );
+    await client.uploadBatchAttachmentFile(dummySession, {
+      upload_files: [
+        { channel_id: "500", filename: "b1.bin", size: 12, sha256 },
+        { channel_id: "500", filename: "b2.bin", size: 24, sha256: sha256Second },
+      ],
+    });
+    expect(sent[2].urlPath).toBe("/mezon.api.Mezon/UploadBatchAttachmentFile");
+    const decodedBatch = tsproto.UploadBatchAttachmentRequest.decode(sent[2].body);
+    expect(decodedBatch.upload_files.map((f) => f.sha256)).toEqual([sha256, sha256Second]);
+  });
 });
